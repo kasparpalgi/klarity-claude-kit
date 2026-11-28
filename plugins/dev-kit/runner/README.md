@@ -440,6 +440,7 @@ The daemon log is stdout/stderr from launchd, so its path is whatever
 | `codeRoot`       | where onboarding looks for clones and puts new ones (default `~/Documents/GitHub`)                                                                                                                                                       |
 | `onboardMinutes` | how often the daemon adopts newly connected boards (default 5; `0` turns it off)                                                                                                                                                         |
 | `seo`            | repos (`"owner/repo"`) that also get the claude-seo plugin — landing / marketing sites only. A board gets it too with `"seo": true` in its `github` JSON. For an already-onboarded repo, add it here and run `npm run onboard -- --all`  |
+| `auto`           | `false`: claim no Auto (unaddressed) task, run only the ones that name this machine (default true). For a runner on someone else's Claude account, such as tservo                                                                    |
 | `machines`       | every runner id on the board (`cloud` is implied). Listed, a task addressed to none of them is reported once instead of waiting silently. Set it on one runner                                                                           |
 | `peers`          | host → this runner's folder on it; `npm run onboard` repeats itself there over ssh, and the sweep pushes secrets there. Omit on the peer                                                                                                 |
 | `pullRequests`   | repos (`"owner/repo"`) where every change is a pull request — see below. Only a repo whose CI merges green PRs by itself belongs here, or its tasks never finish                                                                         |
@@ -534,6 +535,10 @@ differently than the config still lands. A task addressed to a name **no** runne
 answers to is not an error anywhere — it simply never runs. `--check` is where you
 see that: it prints `[→ karel, not this machine]` next to every pending task that
 belongs elsewhere.
+
+A runner with `"auto": false` claims no Auto task at all, token or not: it runs only the
+cards that name it, and logs `skip … is Auto, and "auto": false …` once per task. tservo,
+Tambet's PC on his own Claude account, runs that way, so your Auto cards never bill him.
 
 Setting `machine` on a single-runner setup is optional; unset means "the only machine
 there is", which is what every existing install keeps doing.

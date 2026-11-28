@@ -524,11 +524,15 @@ async function runRepo(repoName, repoPath) {
   // fixer is queued.
   const ready = [];
   for (const t of mine(pending, machineFilter(cfg))) {
-    if (!t.machine && !claimsAuto(cfg.kanban, me)) {
+    if (!t.machine && !claimsAuto(cfg.kanban, me, cfg.auto)) {
       const key = `${repoName}#${t.stem}`;
+      const why =
+        cfg.auto === false
+          ? `"auto": false`
+          : "without an apiToken"; // #24
       if (!leftAuto.has(key))
         log(
-          `skip ${repoName} — ${t.name} is Auto, and without an apiToken this runner takes only tasks that name it (#24)`,
+          `skip ${repoName} — ${t.name} is Auto, and ${why} this runner takes only tasks that name it`,
         );
       leftAuto.add(key);
       continue;

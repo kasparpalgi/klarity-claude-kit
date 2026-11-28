@@ -208,4 +208,8 @@ test("a named runner without a token claims no Auto task; with one, or alone, it
   assert.equal(claimsAuto({ apiToken: "" }, "windows"), false);
   assert.equal(claimsAuto({ apiToken: "t" }, "windows"), true);
   assert.equal(claimsAuto({}, null), true);
+  // "auto": false: only the tasks that name it, token or not (server 059, tservo)
+  assert.equal(claimsAuto({ apiToken: "t" }, "tservo", false), false);
+  assert.equal(claimsAuto({}, null, false), false);
+  assert.equal(claimsAuto({ apiToken: "t" }, "tservo", undefined), true);
 });

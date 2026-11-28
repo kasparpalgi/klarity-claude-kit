@@ -131,8 +131,12 @@ async function cardClaim(kanban, { repoName, dir, task, me }) {
  * card's lock, and the line it would push is one the runners with a token never read:
  * windows ran tektok-app's 548 beside dell that way, after #19 only warned (#24). Such a
  * runner takes only the tasks that name it. One with no name is the only runner there is.
+ *
+ * `"auto": false` in config.json says the same on purpose: tservo is Tambet's PC, billed to
+ * his own Claude account, so it runs only the cards addressed to it (server 059).
  */
-export const claimsAuto = (kanban, me) => !me || hasKanban(kanban);
+export const claimsAuto = (kanban, me, auto) =>
+  auto !== false && (!me || hasKanban(kanban));
 
 export async function claim(kanban, { repoPath, repoName, dir, task, me }) {
   const won = hasKanban(kanban)

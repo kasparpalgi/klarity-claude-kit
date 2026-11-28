@@ -63,6 +63,9 @@ export function loadConfig(
     // This computer's id. Unset means "the only machine" — take every task.
     // Set, and it takes tasks naming it plus unaddressed ones it claims (claim.js).
     machine: file.machine ?? null,
+    // false: claim no Auto task, run only the ones that name this machine. For a PC on
+    // someone else's Claude account (tservo, server 059), which must not take Kaspar's cards.
+    auto: file.auto ?? true,
     // Every runner id on the board. Listed, a task addressed to none of them is
     // reported once instead of waiting silently (machine.js `nobodys`).
     machines: file.machines ?? [],

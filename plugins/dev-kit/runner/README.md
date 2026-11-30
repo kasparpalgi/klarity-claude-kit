@@ -165,6 +165,15 @@ reloads the open view. With **Settings → Terminal → Resize Session** on (the
 since 0.23.0), it also resizes the pane twice, and Claude repaints each time. Turn Resize
 Session off, or read in Conversation view, which never resizes.
 
+**Scrolling up in the terminal view** needs the classic renderer (#35). Claude's fullscreen
+renderer (`"tui": "fullscreen"`, set on karel and the Mac) draws on the alternate screen,
+which has no scrollback: herdr keeps only the visible rows, so the phone showed the last
+screen and nothing above it. Runner panes start with `tui: default` from
+`~/.kanban-runner/session.json`, whatever the user setting says, and the relay shows up to
+**Settings → Terminal → Terminal History** lines of them (1000 by default). A session you
+start yourself still follows your own setting: run `/tui default` in it to scroll it from
+the phone.
+
 **Native Android apps.** The official [Herdr app](https://play.google.com/store/apps/details?id=dev.herdr.app)
 works only with herdr-core, so it does not see runner panes in the Herdr TUI server.
 [herdr-android](https://github.com/makefunstuff/herdr-android/releases/latest) is a

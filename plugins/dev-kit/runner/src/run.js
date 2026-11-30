@@ -133,12 +133,16 @@ function shell(cmd, args, cwd, signal) {
  * Runner sessions commit as the machine's git user (Kaspar L. Palgi on all three) and
  * add no AI attribution lines to commits or pull requests. A file, not inline JSON:
  * herdr hands the argv on through a shell.
+ *
+ * `tui: default` keeps the pane on the classic renderer even where the user setting says
+ * fullscreen: fullscreen draws on the alternate screen, which has no scrollback, so the
+ * phone's terminal showed only the last screen and could not scroll up (#35).
  */
 const SESSION_SETTINGS = join(homedir(), ".kanban-runner", "session.json");
 mkdirSync(dirname(SESSION_SETTINGS), { recursive: true });
 writeFileSync(
   SESSION_SETTINGS,
-  JSON.stringify({ attribution: { commit: "", pr: "" } }),
+  JSON.stringify({ tui: "default", attribution: { commit: "", pr: "" } }),
 );
 
 /**
@@ -526,10 +530,7 @@ async function runRepo(repoName, repoPath) {
   for (const t of mine(pending, machineFilter(cfg))) {
     if (!t.machine && !claimsAuto(cfg.kanban, me, cfg.auto)) {
       const key = `${repoName}#${t.stem}`;
-      const why =
-        cfg.auto === false
-          ? `"auto": false`
-          : "without an apiToken"; // #24
+      const why = cfg.auto === false ? `"auto": false` : "without an apiToken"; // #24
       if (!leftAuto.has(key))
         log(
           `skip ${repoName} — ${t.name} is Auto, and ${why} this runner takes only tasks that name it`,

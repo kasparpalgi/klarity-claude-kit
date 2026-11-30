@@ -83,7 +83,8 @@ machine pushed:
   "peers": {
     "karel": "~/Documents/GitHub/klarity-claude-kit/plugins/dev-kit/runner",
     "dell": "~/Documents/GitHub/klarity-claude-kit/plugins/dev-kit/runner",
-    "winwsl": "~/Documents/GitHub/klarity-claude-kit/plugins/dev-kit/runner"
+    "winwsl": "~/Documents/GitHub/klarity-claude-kit/plugins/dev-kit/runner",
+    "mate": "~/Documents/GitHub/klarity-claude-kit/plugins/dev-kit/runner"
   }
 }
 ```
@@ -489,6 +490,7 @@ Each runner sets its own id in `config.json` and takes only the tasks addressed 
 { "machine": "karel" }                        // Karel, an Ubuntu box
 { "machine": "dell" }                         // Dell (servo), the other Ubuntu box
 { "machine": ["windows", "win", "karel2"] }   // WSL2 on the Windows PC (karel2)
+{ "machine": ["mate", "matebook"], "auto": false } // Kaspar's MateBook laptop
 { "machine": "mac" }                         // this Mac
 ```
 
@@ -539,6 +541,8 @@ belongs elsewhere.
 A runner with `"auto": false` claims no Auto task at all, token or not: it runs only the
 cards that name it, and logs `skip … is Auto, and "auto": false …` once per task. tservo,
 Tambet's PC on his own Claude account, runs that way, so your Auto cards never bill him.
+So does mate, Kaspar's MateBook: a laptop that is often shut, it takes only the cards you
+send it, which the board offers to you alone.
 
 Setting `machine` on a single-runner setup is optional; unset means "the only machine
 there is", which is what every existing install keeps doing.

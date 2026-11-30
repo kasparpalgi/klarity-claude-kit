@@ -2,7 +2,7 @@
 	"pollSeconds": 60,
 	"checkpointQuietSeconds": 60,
 	"machine": "mac",
-	"machines": ["mac", "karel", "dell", "windows"],
+	"machines": ["mac", "karel", "dell", "windows", "tservo", "mate"],
 	"useHerdr": true,
 	"unattended": true,
 	"remoteControl": true,
@@ -25,6 +25,7 @@
 	"onboardMinutes": 5,
 	"peers": {
 		"karel": "~/Documents/GitHub/klarity-claude-kit/plugins/dev-kit/runner",
-		"dell": "~/Documents/GitHub/klarity-claude-kit/plugins/dev-kit/runner"
+		"dell": "~/Documents/GitHub/klarity-claude-kit/plugins/dev-kit/runner",
+		"mate": "~/Documents/GitHub/klarity-claude-kit/plugins/dev-kit/runner"
 	}
 }

@@ -785,6 +785,12 @@ topic). No topic means every notification is a silent no-op, and the daemon's fi
 `notify failed: …` in the runner log. (Pushbullet was dropped: its API now answers
 `pushbullet_pro_required`.)
 
+On Android, turn on **instant delivery** for the topic (subscription settings in the ntfy app)
+and exempt the app from battery optimisation: without it the Firebase path delivered nothing until
+the app was opened. The Mac's launchd reads `NTFY_TOPIC` from the plist only at `launchctl
+bootstrap`, so after changing it run `bootout` + `bootstrap`; a systemd runner re-reads its
+`EnvironmentFile` on every restart.
+
 | Title                                                                             | Meaning                                                                                                                                                                  |
 | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `Runner ✔` / `Runner ✘`                                                           | a task finished / exited non-zero                                                                                                                                        |

@@ -249,3 +249,29 @@ test("recordUsage calls a still-unpriced run's cost unknown, not $0 (#19)", asyn
     /→ cost unknown \(no price for claude-opus-5-5; priced part \$0\.0000\)/,
   );
 });
+
+test("a still-unpriced run stores cost_usd null, or its floor if refused (#22)", async () => {
+  const sent = [];
+  const offline = async () => [];
+  await recordUsage(
+    KANBAN,
+    { repoName: "me/repo", repoPath: "/x", dir: unpricedSession(), sinceMs: 0 },
+    stubApi(sent),
+    offline,
+  );
+  assert.equal(sent.at(-1).input.row.cost_usd, null);
+
+  const old = [];
+  const strict = async (k, op, input) => {
+    if (op === "recordUsage" && input.row.cost_usd === null)
+      throw new Error("recordUsage: cost_usd: Expected number");
+    return stubApi(old)(k, op, input);
+  };
+  await recordUsage(
+    KANBAN,
+    { repoName: "me/repo", repoPath: "/x", dir: unpricedSession(), sinceMs: 0 },
+    strict,
+    offline,
+  );
+  assert.equal(old.at(-1).input.row.cost_usd, 0);
+});

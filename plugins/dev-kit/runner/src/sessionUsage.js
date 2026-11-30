@@ -182,12 +182,17 @@ export async function recordUsage(
     cache_read_tokens: t.cacheRead,
     cache_write_tokens: t.cacheWrite,
     usage_by_model: byModel,
-    // The Kanban's column is NOT NULL: an unpriced run stores its priced floor.
-    cost_usd: costUsd,
+    // An unpriced run's cost is unknown, not its priced floor (#22).
+    cost_usd: missing.length ? null : costUsd,
     started_at: startedAt,
     ended_at: endedAt,
   };
-  await api(kanban, "recordUsage", { row });
+  // A Kanban whose `cost_usd` is still NOT NULL rejects the null: keep the row
+  // with the floor rather than lose it.
+  await api(kanban, "recordUsage", { row }).catch((e) => {
+    if (row.cost_usd !== null) throw e;
+    return api(kanban, "recordUsage", { row: { ...row, cost_usd: costUsd } });
+  });
   const read = t.input + t.cacheRead + t.cacheWrite;
   const cost = `$${costUsd.toFixed(4)}`;
   const shown = missing.length

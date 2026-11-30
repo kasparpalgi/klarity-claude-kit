@@ -302,8 +302,9 @@ Two things it deliberately tolerates: a model with no price row yet, and a run w
 transcript cannot be found — each is a log line, not a failure. A missing price first
 pulls LiteLLM's list on the spot and upserts it, so a new model rarely waits for the
 pricing job. If LiteLLM lacks it too, the log and the card's status line say
-`cost unknown` instead of a `$0.00` that reads as free. The `claude_usage` row keeps
-only the priced part, because its `cost_usd` column is `NOT NULL`. Needs `apiToken` in
+`cost unknown` instead of a `$0.00` that reads as free, and the `claude_usage` row
+stores `cost_usd: null`. A Kanban that still declares the column `NOT NULL` rejects
+that, so the runner re-sends the row with the priced part. Needs `apiToken` in
 `config.json`; without them the runner skips this entirely.
 
 ### Live status on the card

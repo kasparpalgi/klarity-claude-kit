@@ -26,3 +26,13 @@ Split out of #19 (`019-unpricedCostShowsZero`). The runner now pulls LiteLLM's p
 _From Kanban card `0e4dc7b4-40a3-47d9-a5ca-bbedacd872be`, moved to the agent list._
 
 _GitHub issue #22 — end the commit subject with `(#22)`._
+
+## Results
+
+**Summary** — Step 2 is in place and does not wait on step 1. When a model is still unpriced, `recordUsage` sends `cost_usd: null`. If the Kanban rejects the null (its column is still `NOT NULL`), the runner re-sends the row once with the priced floor, so no row is lost before or after the Kanban deploys. Steps 1 and 3 (Kanban schema and the Opus 5.5 backfill) belong to svelte-todo-kanban. They are filed there as Backlog task `.claude/todo/270-nullableUsageCost.md` (commit f905644): it is two production migrations, including a D1 table rebuild, plus a data fix — one session in its own repo.
+
+**Files changed** — modified `plugins/dev-kit/runner/src/sessionUsage.js`, `test/sessionUsage.test.js`, `README.md`, `package.json` (0.40.3 → 0.40.4). Created svelte-todo-kanban `.claude/todo/270-nullableUsageCost.md`.
+
+**Verification** — `npm test`: 270/270 pass, including a new test for both the null row and the floor fallback.
+
+**Deviations** — Did not edit the Kanban repo's schema or run the backfill from here; filed them as task 270 in that repo instead. Added the null → floor fallback, so the runner change can ship before the Kanban migration.

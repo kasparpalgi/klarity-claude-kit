@@ -13,7 +13,9 @@
  * wins, the same lock `followup.js` files follow-ups with.
  *
  * With no Kanban to lock with, the old pushed claim line is the lock: it touches only
- * the task file, which is bookkeeping even in a pull request repo.
+ * the task file, which is bookkeeping even in a pull request repo. A runner with a
+ * Kanban reads that line on origin too, just before it claims, since an older or
+ * tokenless runner still locks that way (#24).
  */
 
 import { readFileSync, writeFileSync } from "node:fs";
@@ -26,8 +28,9 @@ import {
   runnerApi,
   titleOf,
 } from "./kanban.js";
+import { fetchBase } from "./leave.js";
 import { machineOf } from "./machine.js";
-import { git } from "./repo.js";
+import { baseBranch, git } from "./repo.js";
 
 /** The card already filed for `path`, the oldest when a race left two. */
 export const cardAt = async (kanban, path) =>
@@ -125,7 +128,23 @@ async function cardClaim(kanban, { repoName, dir, task, me }) {
   return false;
 }
 
-/** true when this runner now owns the task, false when another one does. */
+/**
+ * The other runner origin's copy of the task names in a `> Machine:` line, pushed since
+ * our last pull; null when none, or origin cannot be read. A card claim never sees such a
+ * lock: windows pushed `claim 548 for windows` after dell won 548's card (#24).
+ */
+async function pushedBy(repoPath, rel, me) {
+  try {
+    const ref = await fetchBase(repoPath, await baseBranch(repoPath));
+    const who = machineOf(
+      (await git(["show", `${ref}:${rel}`], repoPath)).stdout,
+    );
+    return who && who !== me ? who : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Whether this runner may claim an Auto task at all. Without a token it cannot take a
  * card's lock, and the line it would push is one the runners with a token never read:
@@ -138,9 +157,10 @@ async function cardClaim(kanban, { repoName, dir, task, me }) {
 export const claimsAuto = (kanban, me, auto) =>
   auto !== false && (!me || hasKanban(kanban));
 
+/** true when this runner now owns the task, false when another one does. */
 export async function claim(kanban, { repoPath, repoName, dir, task, me }) {
-  const won = hasKanban(kanban)
-    ? await cardClaim(kanban, { repoName, dir, task, me })
-    : null;
+  if (!hasKanban(kanban)) return pushClaim(repoPath, dir, task, me);
+  if (await pushedBy(repoPath, join(dir, task.name), me)) return false;
+  const won = await cardClaim(kanban, { repoName, dir, task, me });
   return won ?? pushClaim(repoPath, dir, task, me);
 }

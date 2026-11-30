@@ -9,27 +9,33 @@ import { stemOf } from "./queue.js";
 import { git } from "./repo.js";
 
 /**
+ * origin's `base` fetched into a private ref, with no FETCH_HEAD and no remote-tracking
+ * update, so it never races the agent's own `git pull` for a ref lock. Returns the ref.
+ */
+export async function fetchBase(repoPath, base) {
+  const ref = `refs/kanban-runner/${base}`;
+  await git(
+    [
+      "fetch",
+      "-q",
+      "--no-write-fetch-head",
+      "--refmap=",
+      "origin",
+      `+refs/heads/${base}:${ref}`,
+    ],
+    repoPath,
+  );
+  return ref;
+}
+
+/**
  * Whether origin's base branch still holds this task as `-TODO`, `-DONE` or
  * `-BLOCKED` (the agent's own finish renames it). Null when origin cannot be
  * read: offline is not a reason to stop a run.
- *
- * Fetched into a private ref, with no FETCH_HEAD and no remote-tracking update,
- * so it never races the agent's own `git pull` for a ref lock.
  */
 export async function onList(repoPath, dir, filename, base) {
-  const ref = `refs/kanban-runner/${base}`;
   try {
-    await git(
-      [
-        "fetch",
-        "-q",
-        "--no-write-fetch-head",
-        "--refmap=",
-        "origin",
-        `+refs/heads/${base}:${ref}`,
-      ],
-      repoPath,
-    );
+    const ref = await fetchBase(repoPath, base);
     const { stdout } = await git(
       ["ls-tree", "--name-only", `${ref}:${dir}`],
       repoPath,

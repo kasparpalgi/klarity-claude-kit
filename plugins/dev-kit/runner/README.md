@@ -530,7 +530,11 @@ while this runner holds neither a run nor a worktree for it still keeps its clai
 token after the move off Hasura, pushed `claim 018 for windows` in the same second that karel
 won the card, and both ran ezyspace's 018 on one account; it happened again with tektok-app's 548. Since #24 a named runner without a token claims no Auto task: it runs only the tasks that
 name it and logs `skip … is Auto, and without an apiToken …` once per task. It says
-`kanban: OFF — no apiToken …` when it starts and in `--check`.
+`kanban: OFF — no apiToken …` when it starts and in `--check`. A runner with a token, just
+before it claims an Auto card, fetches origin's base branch into its private ref and reads
+the task file there: a `> Machine:` line naming another runner — the pushed claim of an older
+or tokenless one, landed since the last pull — makes it stand down (`claimed by another
+machine`), and the card is left alone.
 
 `machine` also accepts a list (`["karel", "karel-ubuntu"]`) so a board label spelled
 differently than the config still lands. A task addressed to a name **no** runner

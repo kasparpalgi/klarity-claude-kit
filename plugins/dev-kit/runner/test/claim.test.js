@@ -162,7 +162,8 @@ test("withMachine puts the line under the tier line", () => {
   assert.equal(withMachine("\n# T\n", "dell"), "> Machine: dell\n\n# T\n");
 });
 
-test("with no Kanban the pushed `> Machine:` line is the lock, as before", async () => {
+/** A bare origin holding one Auto task, and `clone(who)` to check it out. */
+function origin(body) {
   const root = mkdtempSync(join(tmpdir(), "claim-"));
   const run = (cwd, ...a) => execFileSync("git", a, { cwd, encoding: "utf8" });
   run(root, "init", "-q", "--bare", "-b", "main", "origin.git");
@@ -176,14 +177,10 @@ test("with no Kanban the pushed `> Machine:` line is the lock, as before", async
   };
   const seed = clone("seed");
   mkdirSync(join(seed, "doc/todo"), { recursive: true });
-  writeFileSync(
-    join(seed, "doc/todo", name),
-    "> Run with: Opus 5 / high\n\n# Cookie\n",
-  );
+  writeFileSync(join(seed, "doc/todo", name), body);
   run(seed, "add", "-A");
   run(seed, "commit", "-qm", "task");
   run(seed, "push", "-q", "origin", "HEAD:main");
-  const [dell, karel] = [clone("dell"), clone("karel")];
   const args = (path, me) => ({
     repoPath: path,
     repoName: "o/r",
@@ -191,6 +188,14 @@ test("with no Kanban the pushed `> Machine:` line is the lock, as before", async
     task: { name, number: "007", path: join(path, "doc/todo", name) },
     me,
   });
+  return { run, name, seed, clone, args };
+}
+
+test("with no Kanban the pushed `> Machine:` line is the lock, as before", async () => {
+  const { run, name, clone, args } = origin(
+    "> Run with: Opus 5 / high\n\n# Cookie\n",
+  );
+  const [dell, karel] = [clone("dell"), clone("karel")];
 
   assert.equal(await claim({}, args(dell, "dell")), true);
   assert.equal(await claim({}, args(karel, "karel")), false);
@@ -200,6 +205,25 @@ test("with no Kanban the pushed `> Machine:` line is the lock, as before", async
     readFileSync(join(karel, "doc/todo", name), "utf8"),
     /^> Machine: dell$/m,
   );
+});
+
+test("a runner with a token stands down when origin's copy names another runner (#24)", async () => {
+  const { run, name, seed, clone, args } = origin(
+    `> Run with: Opus 5 / high\n\n# Cookie\n\n_From Kanban card \`${CARD}\`._\n`,
+  );
+  const dell = clone("dell");
+  const kanban = fakeKanban([{ id: CARD, agent_machine: null }]);
+  // windows, tokenless or older, pushes its claim after dell's last pull.
+  const file = join(seed, "doc/todo", name);
+  writeFileSync(file, withMachine(readFileSync(file, "utf8"), "windows"));
+  run(seed, "commit", "-qam", "chore(todo): claim 007 for windows");
+  run(seed, "push", "-q", "origin", "HEAD:main");
+
+  assert.equal(await claim(kanban, args(dell, "dell")), false);
+  assert.equal(kanban.cards[0].agent_machine, null, "card left alone");
+  assert.equal(run(dell, "status", "--porcelain"), "");
+  // A line naming this runner is its own claim, not another's.
+  assert.equal(await claim(kanban, args(dell, "windows")), true);
 });
 
 test("a named runner without a token claims no Auto task; with one, or alone, it may (#24)", async () => {

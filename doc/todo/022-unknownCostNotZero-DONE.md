@@ -33,6 +33,6 @@ _GitHub issue #22 — end the commit subject with `(#22)`._
 
 **Files changed** — modified `plugins/dev-kit/runner/src/sessionUsage.js`, `test/sessionUsage.test.js`, `README.md`, `package.json` (0.40.3 → 0.40.4). Created svelte-todo-kanban `.claude/todo/270-nullableUsageCost.md`.
 
-**Verification** — `npm test`: 270/270 pass, including a new test for both the null row and the floor fallback.
+**Verification** — `npm test`: 269/269 pass, including a new test for both the null row and the floor fallback.
 
 **Deviations** — Did not edit the Kanban repo's schema or run the backfill from here; filed them as task 270 in that repo instead. Added the null → floor fallback, so the runner change can ship before the Kanban migration.

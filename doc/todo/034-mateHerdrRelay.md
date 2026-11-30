@@ -21,3 +21,5 @@ Set one up the way dell has it:
 - The owner pairs the phone and each device's relay PWA with the new URL.
 
 Report the URL at the end of the run.
+
+_GitHub issue #34 — end the commit subject with `(#34)`._

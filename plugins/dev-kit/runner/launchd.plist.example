@@ -16,8 +16,6 @@
 
   <key>EnvironmentVariables</key>
   <dict>
-    <key>HASURA_ADMIN_SECRET</key>
-    <string>REPLACE_WITH_YOUR_SECRET</string>
     <!-- ntfy topic for phone notifications; leave out for none -->
     <key>NTFY_TOPIC</key>
     <string>REPLACE_OR_REMOVE</string>

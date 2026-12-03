@@ -6,6 +6,7 @@
 import { execFile } from "node:child_process";
 import {
   existsSync,
+  readdirSync,
   readFileSync,
   renameSync,
   statSync,
@@ -108,6 +109,31 @@ export async function autoFinish(
     cwd,
   );
   return done;
+}
+
+/**
+ * The agent renamed its `-TODO` to a name the runner does not know — the bare draft
+ * `066-emails.md`, or `076-pricePerTask-PARTIAL.md`. Neither queued nor finished, its
+ * card sat in TODO for good (#39). Make it `-BLOCKED`, so a person looks at it, and
+ * commit. Returns the new name, or null when the run ended on a known name.
+ */
+export async function adoptOffScript(cwd, taskDir, stem) {
+  const names = readdirSync(join(cwd, taskDir));
+  const at = stem.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  if (
+    names.some((n) =>
+      new RegExp(`^${at}-(TODO|DONE|BLOCKED)\\.md$`, "i").test(n),
+    )
+  )
+    return null;
+  const odd = names.find((n) =>
+    new RegExp(`^${at}(-[A-Za-z]+)?\\.md$`).test(n),
+  );
+  if (!odd) return null;
+  const blocked = `${stem}-BLOCKED.md`;
+  await git(["mv", "--", join(taskDir, odd), join(taskDir, blocked)], cwd);
+  await git(["commit", "-m", `docs(todo): ${odd} → ${blocked} (runner)`], cwd);
+  return blocked;
 }
 
 /** origin's default branch; `main` when the remote never told us. */

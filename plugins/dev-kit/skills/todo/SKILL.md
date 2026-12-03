@@ -132,7 +132,8 @@ beats none. The runner also saves the full session transcript next to the task f
 
 Then rename the file to describe itself: `008-aiWorkflow-DONE.md` (complete) or
 `008-aiWorkflow-BLOCKED.md` (your half is done, a human owns the rest). Never leave it
-`-TODO.md` — that is the one name that means "nobody has run this yet".
+`-TODO.md` — that is the one name that means "nobody has run this yet". No other
+ending exists: a bare `NNN-slug.md` or a made-up `-PARTIAL.md` strands the card in TODO.
 
 Bump `package.json` version — PATCH for fixes, MINOR for features — unless the project's
 `CLAUDE.md` says CI stamps it (a pull-request repo usually does).

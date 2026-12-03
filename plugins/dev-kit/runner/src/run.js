@@ -30,6 +30,7 @@ import {
   dirtyPaths,
   parkDirty,
   preflight,
+  adoptOffScript,
   autoFinish,
   baseBranch,
 } from "./repo.js";
@@ -845,6 +846,10 @@ async function runRepo(repoName, repoPath) {
     );
     left = await dirtyPaths(cwd);
   }
+  const adopted =
+    code === 0 && !left.length && (await adoptOffScript(cwd, dir, taskStem));
+  if (adopted)
+    log(`  ${filename} ended off-script — runner renamed it ${adopted}`);
   const { stdout: after } = await git(["rev-parse", "HEAD"], cwd);
   // Our file specifically, not "something numbered NNN" — a second task can share
   // the number, and then a namesake's -TODO would read as "we never renamed ours".

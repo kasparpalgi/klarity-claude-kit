@@ -102,14 +102,20 @@ test("autoFinish keeps the agent's own Results instead of appending its own", as
 
 test("commitTaskDir commits the deleted -TODO half of a half-committed rename", async () => {
   const { path, git } = repoWithTask("013-x-TODO.md", "# X\n");
-  writeFileSync(join(path, "doc/todo/013-x-DONE.md"), "# X\n\n## Results\n\nDone.\n");
+  writeFileSync(
+    join(path, "doc/todo/013-x-DONE.md"),
+    "# X\n\n## Results\n\nDone.\n",
+  );
   git("add", "doc/todo/013-x-DONE.md"); // the agent committed only the -DONE side
   git("commit", "-qm", "feat: x");
   git("rm", "-q", "--cached", "doc/todo/013-x-TODO.md");
   unlinkSync(join(path, "doc/todo/013-x-TODO.md"));
   assert.deepEqual(await dirtyPaths(path), ["doc/todo/013-x-TODO.md"]);
 
-  assert.equal(await commitTaskDir(path, "doc/todo", "docs(todo): finish"), true);
+  assert.equal(
+    await commitTaskDir(path, "doc/todo", "docs(todo): finish"),
+    true,
+  );
   assert.deepEqual(await dirtyPaths(path), []); // closeLoop can now run
 });
 
@@ -161,4 +167,31 @@ test("preflight still reports a divergence it cannot rebase, leaving a clean tre
   assert.equal(kind, "diverged");
   assert.match(reason, /will not rebase cleanly/);
   assert.deepEqual(await dirtyPaths(path), []); // the rebase was aborted
+});
+
+test("adoptOffScript turns an off-script ending into -BLOCKED, and leaves known ones", async () => {
+  const { adoptOffScript } = await import("../src/repo.js");
+  const { path, git } = repo();
+  mkdirSync(join(path, "doc/todo"), { recursive: true });
+  const file = (n) => writeFileSync(join(path, "doc/todo", n), "# t\n");
+  file("076-price-PARTIAL.md");
+  file("066-emails.md");
+  file("070-pages-DONE.md");
+  file("071-pagesNext.md"); // another task's draft
+  git("add", "-A");
+  git("commit", "-qm", "files");
+
+  assert.equal(
+    await adoptOffScript(path, "doc/todo", "076-price"),
+    "076-price-BLOCKED.md",
+  );
+  assert.equal(
+    await adoptOffScript(path, "doc/todo", "066-emails"),
+    "066-emails-BLOCKED.md",
+  );
+  assert.equal(await adoptOffScript(path, "doc/todo", "070-pages"), null);
+  assert.equal(await adoptOffScript(path, "doc/todo", "071-pages"), null);
+  assert.ok(existsSync(join(path, "doc/todo/076-price-BLOCKED.md")));
+  assert.ok(existsSync(join(path, "doc/todo/071-pagesNext.md")));
+  assert.deepEqual(await dirtyPaths(path), []);
 });

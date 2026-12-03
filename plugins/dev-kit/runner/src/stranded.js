@@ -22,21 +22,28 @@ export function draftPaths(full, dir) {
     .flatMap((n) => [`${dir}/${n}`, `${dir}/${n.slice(0, -3)}-TODO.md`]);
 }
 
-/** Sightings from the last tick: a card mid-write is seen once, a stranded one twice. */
+/** Sightings from the last check: a card mid-write is seen once, a stranded one twice. */
 const sighted = new Set();
+
+/** repo → when it may ask the board again. Every tick asking for every repo on every
+ * runner read ~4M D1 rows a day and used up the Kanban's Free plan (todzz #276). */
+const nextAsk = new Map();
 
 /**
  * Lines for the cards in the agent list that point at a draft or a missing `-TODO`.
  * `once(key)` is true the first time ever, so each card pings the phone once.
+ * `everyMs` spaces the board questions per repo; a stranded card is hours old, not seconds.
  */
 export async function warnStranded(
   kanban,
   { repoName, repoPath, dir },
-  { notify, once },
+  { notify, once, everyMs = 0, now = Date.now() },
 ) {
   if (!hasKanban(kanban)) return [];
   const paths = draftPaths(join(repoPath, dir), dir);
   if (!paths.length) return [];
+  if ((nextAsk.get(repoName) ?? 0) > now) return [];
+  nextAsk.set(repoName, now + everyMs);
   const agentList = kanban.lists.todo.toLowerCase();
   const cards = (await runnerApi(kanban, "cards", { paths })).filter(
     (c) => c.list?.name?.toLowerCase() === agentList,

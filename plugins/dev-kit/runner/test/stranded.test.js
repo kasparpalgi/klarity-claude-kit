@@ -72,3 +72,22 @@ test("asks nothing when the folder has no drafts", async () => {
   assert.deepEqual(await warnStranded(kanban, at, deps), []);
   assert.equal(seen.length, 0);
 });
+
+test("asks the board at most once per everyMs for each repo", async () => {
+  const seen = fakeApi({ cards: () => [] });
+  const at = {
+    repoName: "o/throttled",
+    repoPath: repo("1-a.md"),
+    dir: "doc/todo",
+  };
+  const deps = { notify: async () => {}, once: () => true, everyMs: 60000 };
+  await warnStranded(kanban, at, { ...deps, now: 1000 });
+  await warnStranded(kanban, at, { ...deps, now: 30000 }); // inside the minute: no call
+  await warnStranded(
+    kanban,
+    { ...at, repoName: "o/other" },
+    { ...deps, now: 30000 },
+  );
+  await warnStranded(kanban, at, { ...deps, now: 61000 });
+  assert.equal(seen.length, 3);
+});

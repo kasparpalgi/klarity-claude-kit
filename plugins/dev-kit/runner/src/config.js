@@ -72,6 +72,9 @@ export function loadConfig(
     // How often the daemon adopts newly connected boards. 0 turns it off and
     // `npm run onboard` goes back to being the only way in.
     onboardMinutes: file.onboardMinutes ?? 5,
+    // How often each repo asks the board for cards stranded without a -TODO file
+    // (stranded.js). Every tick, it used up the Kanban's D1 read allowance.
+    strandedMinutes: file.strandedMinutes ?? 15,
     // host → runner folder there. Only the source machine lists any, so only it
     // pushes secrets (secrets.js).
     peers: file.peers ?? {},

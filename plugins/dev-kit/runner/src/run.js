@@ -407,7 +407,7 @@ async function runRepo(repoName, repoPath) {
   const stranded = await warnStranded(
     cfg.kanban,
     { repoName, repoPath, dir },
-    { notify, once: state.once },
+    { notify, once: state.once, everyMs: cfg.strandedMinutes * 60000 },
   ).catch((err) => [`stranded cards: ${err.message}`]);
   for (const line of stranded) log(`  ${repoName} ⚠ ${line}`);
   const all = listPending(repoPath, dir);

@@ -19,3 +19,5 @@ card comment.
 2. Make the state loud: the runner's tick already reads the board (`reconcileCards`). A card in
    the agent list whose `task_file_path` is a draft or a missing `-TODO` should get one ntfy
    (once per card) saying "move it out and back to queue it", or be re-queued by the server.
+
+_GitHub issue #40 — end the commit subject with `(#40)`._

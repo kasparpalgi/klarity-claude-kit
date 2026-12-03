@@ -58,6 +58,7 @@ import { claim, claimsAuto, unclaim } from "./claim.js";
 import { handOver } from "./handover.js";
 import { issueOf } from "./issue.js";
 import { cardIdOf, closeLoop, reconcileCards, titleOf } from "./kanban.js";
+import { warnStranded } from "./stranded.js";
 import { carryScreenshots } from "./screenshots.js";
 import {
   fileReview,
@@ -403,6 +404,12 @@ async function runRepo(repoName, repoPath) {
   for (const line of swept.lines) log(`  ${repoName} ⌫ ${line}`);
   if (swept.landed) return false; // pulled by the next tick's preflight
   await reconcile(repoName, repoPath, dir);
+  const stranded = await warnStranded(
+    cfg.kanban,
+    { repoName, repoPath, dir },
+    { notify, once: state.once },
+  ).catch((err) => [`stranded cards: ${err.message}`]);
+  for (const line of stranded) log(`  ${repoName} ⚠ ${line}`);
   const all = listPending(repoPath, dir);
   let open = [];
   if (viaPr) {

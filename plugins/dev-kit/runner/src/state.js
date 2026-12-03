@@ -200,3 +200,13 @@ export function setBoarded(repos) {
 }
 
 export const snapshot = () => read();
+
+/** True the first time ever for `key`: a phone note sent once, across restarts (#40). */
+export function once(key) {
+  const s = read();
+  const noted = s.noted ?? [];
+  if (noted.includes(key)) return false;
+  s.noted = [...noted, key].slice(-500);
+  write(s);
+  return true;
+}

@@ -166,6 +166,17 @@ reloads the open view. With **Settings → Terminal → Resize Session** on (the
 since 0.23.0), it also resizes the pane twice, and Claude repaints each time. Turn Resize
 Session off, or read in Conversation view, which never resizes.
 
+**Misaligned text** also comes from Resize Session (#41). Lines break early, their tails
+land on the next row, and box borders fall off the edge. The app sets the pane's terminal
+to as many columns as the device shows, up to 240. It does this behind herdr, whose grid
+stays at the pane's own width: 119 columns on a runner pane. A narrower device is fine,
+because Claude draws narrow lines and every line fits. A wider one makes every line wrap in
+herdr's grid: a desktop browser, a tablet, a phone in landscape or with small text. Keep
+Resize Session on only on an upright phone. Turn it off everywhere else. The setting
+is stored per browser and per app address (`herdr.servicehost.io` and each relay's own copy),
+and it is on wherever it was never saved. With it off, the view keeps the pane's width
+and scrolls sideways.
+
 **Scrolling up in the terminal view** needs the classic renderer (#35). Claude's fullscreen
 renderer (`"tui": "fullscreen"`, set on karel and the Mac) draws on the alternate screen,
 which has no scrollback: herdr keeps only the visible rows, so the phone showed the last

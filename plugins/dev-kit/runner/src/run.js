@@ -21,7 +21,7 @@ import { lastApiError, loginLost, usageLimitHit } from "./usage.js";
 import { aiderArgs, aiderFailed, excludeAiderFiles } from "./aider.js";
 import { closePane, herdrUp, paneLive, runInHerdr } from "./herdr.js";
 import { onList, unpush, watchCard } from "./leave.js";
-import { notify, notifyLine, tail } from "./notify.js";
+import { flush, hold, notify, notifyLine, tail } from "./notify.js";
 import { kanbanLine, loadConfig, prFlow } from "./config.js";
 import {
   git,
@@ -383,13 +383,13 @@ async function runRepo(repoName, repoPath) {
   if (reason) {
     log(`skip ${repoName} — ${reason}`);
     if (state.setBlocked(repoName, kind ?? reason))
-      await notify("Runner ⛔ blocked", `${repoName}\n\n${reason}`);
+      hold("Runner ⛔ blocked", `${repoName} — ${reason}`);
     await announceWaiting(repoName, repoPath, dir, kind, reason);
     return false;
   }
   for (const n of notes) log(`  ${repoName}: ${n}`);
   if (state.clearBlocked(repoName))
-    await notify("Runner ▶ unblocked", `${repoName} is running again.`);
+    hold("Runner ▶ unblocked", `${repoName} is running again.`);
   const viaPr = prFlow(cfg, repoName);
   const base = await baseBranch(repoPath);
   const swept = await sweepWorktrees({
@@ -720,7 +720,7 @@ async function runRepo(repoName, repoPath) {
       ? // Name the account: a /login in another shell or user never reaches us (#29).
         `Claude login expired on ${myName(cfg) ?? "this machine"} as ${userInfo().username}, run /login there`
       : "usage limit";
-    state.setCooldown(limit.untilMs, what);
+    const fresh = state.setCooldown(limit.untilMs, what);
     // Claude Code resumes a walled session by itself at the reset ("continuing
     // automatically at 6:40pm"), and its pane reads idle until then. The hand-over
     // gave ezysmart-web 100 to karel and closed its worktree while servo's session
@@ -733,10 +733,11 @@ async function runRepo(repoName, repoPath) {
     state.addTry(repoName, taskStem, mtime, -1);
     const until = stamp(limit.untilMs);
     log(`⏳ ${filename} — ${what} at ${tier.label}, waiting until ${until}`);
-    await notify(
-      login ? "Runner 🔑 logged out" : "Runner ⏳ usage limit",
-      `${repoName} ${filename}\n\n${login ? "Run `claude` then /login on that machine, as that user. " : ""}Waiting until ${until}`,
-    );
+    if (fresh)
+      await notify(
+        login ? "Runner 🔑 logged out" : "Runner ⏳ usage limit",
+        `${repoName} ${filename}\n\n${login ? "Run `claude` then /login on that machine, as that user. " : ""}Waiting until ${until}`,
+      );
     waitingOnLimit = true;
     await say("waiting", { note: waitNote(what, until) });
   }
@@ -1227,7 +1228,16 @@ async function updateSelf() {
   process.exit(0);
 }
 
+/** One ping per tick for repo flips: a shared cause (fetch down) blocks every repo at once. */
 async function tick() {
+  try {
+    await tickRepos();
+  } finally {
+    await flush();
+  }
+}
+
+async function tickRepos() {
   await sweepBoards();
   const cooldown = state.cooldownUntil();
   if (cooldown) {

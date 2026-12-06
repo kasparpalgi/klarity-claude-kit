@@ -173,9 +173,14 @@ export function getLastRepo() {
  */
 export function setCooldown(untilMs, why = "usage limit") {
   const s = read();
+  // The same wait again within the hour: a lost login retried every 30 minutes
+  // pinged the phone 23 times overnight (#42). The caller notifies on new waits only.
+  const repeat =
+    s.cooldownWhy === why && (s.cooldownUntil || 0) > Date.now() - 3600_000;
   s.cooldownUntil = untilMs;
   s.cooldownWhy = why;
   write(s);
+  return !repeat;
 }
 
 export const cooldownWhy = () => read().cooldownWhy ?? "usage limit";

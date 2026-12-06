@@ -27,6 +27,15 @@ test("a cooldown remembers why it waits: a lost login is not a usage limit (#28)
   assert.equal(state.cooldownWhy(), "Claude login expired on windows");
 });
 
+test("the same wait again within the hour is no news: one 🔑 ping, not one per retry (#42)", () => {
+  const why = "Claude login expired on dell";
+  state.setCooldown(Date.now() - 1000, "usage limit");
+  assert.equal(state.setCooldown(Date.now() + 60_000, why), true);
+  assert.equal(state.setCooldown(Date.now() + 60_000, why), false);
+  state.setCooldown(Date.now() - 2 * 3600_000, why);
+  assert.equal(state.setCooldown(Date.now() + 60_000, why), true);
+});
+
 test("a past cooldown reads as 0, not the stale timestamp", () => {
   state.setCooldown(Date.now() - 1000);
   assert.equal(state.cooldownUntil(), 0);

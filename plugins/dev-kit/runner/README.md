@@ -743,7 +743,9 @@ failed the same way. The pause remembers which one it is (`state.json` `cooldown
 the tick log, `--check` and every waiting card say `Claude login expired on windows as win, run
 /login there, retry 15:06` rather than `usage limit, back …`. A login does not come back by itself:
 the runner retries every 30 minutes until someone logs in on that machine (#28), as the user
-the runner runs as. A `/login` in Windows itself, or as another WSL user, writes another
+the runner runs as. The phone hears it once: the same wait set again within the hour (each
+30-minute retry, or a wall still up after its reset) updates the cards but sends no new
+`🔑 logged out` / `⏳ usage limit` (#42). A `/login` in Windows itself, or as another WSL user, writes another
 `~/.claude/.credentials.json` and the runner keeps waiting (#29).
 
 The pane is not the only place the wall shows. Claude Code also writes it into the session
@@ -822,7 +824,7 @@ bootstrap`, so after changing it run `bootout` + `bootstrap`; a systemd runner r
 | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Runner ✔` / `Runner ✘`                                                           | a task finished / exited non-zero                                                                                                                                                              |
 | `Runner ⏸ needs you`                                                              | the agent is blocked on a prompt — answer it in the relay PWA                                                                                                                                  |
-| `Runner ⛔ blocked` / `Runner ▶ unblocked`                                        | a repo stopped / resumed being processable                                                                                                                                                     |
+| `Runner ⛔ blocked` / `Runner ▶ unblocked`                                        | repos stopped / resumed being processable — one note per tick listing them all (`×24`), since one cause (fetch down) flips every repo at once                                                  |
 | `Runner ⛔ task waiting`                                                          | a new task for this machine landed on origin while its repo is blocked                                                                                                                         |
 | `Runner ↗ task on a branch`                                                       | work was left on a task branch, pushed, waiting for your merge                                                                                                                                 |
 | `Runner ⇄ PR` / `Runner ✘ → draft PR`                                             | a pull-request repo's session ended on its PR — opened by the agent, or as a draft by the runner (after a failure, with what the session left)                                                 |

@@ -5,7 +5,10 @@
  */
 
 const TOPIC = process.env.NTFY_TOPIC;
-const SERVER = (process.env.NTFY_SERVER || "https://ntfy.sh").replace(/\/$/, "");
+const SERVER = (process.env.NTFY_SERVER || "https://ntfy.sh").replace(
+  /\/$/,
+  "",
+);
 const TOKEN = process.env.NTFY_TOKEN;
 
 /** `--check` and the daemon say so: without a topic every "needs you" goes nowhere (#16). */
@@ -27,9 +30,27 @@ export async function notify(title, body) {
       signal: AbortSignal.timeout(10000),
     });
     // Callers await this, so a failed push must show in the runner log.
-    if (!r.ok) console.log(`notify failed: ${r.status} ${(await r.text()).slice(0, 200)}`);
+    if (!r.ok)
+      console.log(
+        `notify failed: ${r.status} ${(await r.text()).slice(0, 200)}`,
+      );
   } catch (err) {
     console.log(`notify failed: ${err.message}`);
+  }
+}
+
+const held = new Map();
+
+/** Queue a line under a title; flush() sends each title once, 24 repos as one note (#42). */
+export function hold(title, line) {
+  held.set(title, [...(held.get(title) ?? []), line]);
+}
+
+export async function flush() {
+  for (const [title, lines] of held) {
+    held.delete(title);
+    const n = lines.length > 1 ? ` ×${lines.length}` : "";
+    await notify(`${title}${n}`, lines.join("\n").slice(0, 3500));
   }
 }
 

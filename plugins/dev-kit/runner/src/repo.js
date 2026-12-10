@@ -24,20 +24,20 @@ const ok = (args, cwd) =>
     () => false,
   );
 
-/** An untracked macOS AppleDouble sidecar (`._.env`), left by copying from a Mac. */
-const appleDouble = (l) => /^\?\? "?(.*\/)?\._[^/]*"?$/.test(l);
+/** Untracked OS junk: macOS `._*` sidecars and `.DS_Store`, Windows `Thumbs.db`. */
+const osJunk = (l) => /^\?\? "?(.*\/)?(\._[^/]*|\.DS_Store|Thumbs\.db)"?$/.test(l);
 
 /**
  * Paths from `git status --porcelain`, rename targets included. Untracked
- * `._*` files are metadata junk, not work, so they never count as dirt: one
- * stray `._.env` otherwise parks a repo's whole queue (svelte-hasura-boilerplate#63).
+ * OS junk (`._*`, `.DS_Store`) is not work, so it never counts as dirt: one stray
+ * `._.env` or `leads/.DS_Store` otherwise parks a repo's whole queue (#43).
  */
 export async function dirtyPaths(cwd) {
   // No trim(): the status prefix is exactly 3 columns, leading space included.
   const { stdout } = await git(["status", "--porcelain", "-uall"], cwd);
   return stdout
     .split("\n")
-    .filter((l) => l && !appleDouble(l))
+    .filter((l) => l && !osJunk(l))
     .map((l) => l.slice(3).split(" -> ").pop().replace(/^"|"$/g, ""));
 }
 

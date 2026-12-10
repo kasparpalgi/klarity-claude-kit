@@ -14,3 +14,5 @@ Send one ntfy ping on that edge (`⛔ dell unreachable since HH:MM`) and one on 
 (`▶ dell reachable again`), through the existing `notify.js`. Consider a grace period
 (e.g. two consecutive failed sweeps) so a short blip stays quiet — the log shows several
 5-minute outages that healed by themselves. Update `runner/README.md` in the same commit.
+
+_GitHub issue #45 — end the commit subject with `(#45)`._

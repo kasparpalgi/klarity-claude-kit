@@ -56,6 +56,7 @@ import { waitingOnOrigin } from "./waiting.js";
 import { feedback, sweepRework } from "./rework.js";
 import { claim, claimsAuto, unclaim } from "./claim.js";
 import { handOver } from "./handover.js";
+import { headroom, leaveAuto, roomLine } from "./headroom.js";
 import { issueOf } from "./issue.js";
 import { cardIdOf, closeLoop, reconcileCards, titleOf } from "./kanban.js";
 import { warnStranded } from "./stranded.js";
@@ -270,6 +271,8 @@ const THEIRS_MS = 10 * 60000;
 
 /** `repo#stem` of the Auto tasks a runner without a token has said it leaves (#24). */
 const leftAuto = new Set();
+/** `repo#stem` of the Auto tasks said to wait for a runner with more room (#47). */
+const leftRoom = new Set();
 
 /**
  * `repo#stem` → a session left running in its pane (#60). Its transcript stops
@@ -556,6 +559,15 @@ async function runRepo(repoName, repoPath) {
       continue;
     }
     if (fixerOf(pending, t)) continue; // its fixer finishes it (#17)
+    // A runner with more of its plan left gets an Auto task first (#47).
+    const roomier =
+      !t.machine && me && (await leaveAuto(repoPath, dir, t, await headroom()));
+    if (roomier) {
+      if (!leftRoom.has(`${repoName}#${t.stem}`))
+        log(`skip ${repoName} — ${roomier}`);
+      leftRoom.add(`${repoName}#${t.stem}`);
+      continue;
+    }
     ready.push(t);
   }
   const task = await pick(repoName, ready, async (t) => {
@@ -570,6 +582,20 @@ async function runRepo(repoName, repoPath) {
     return line;
   });
   if (!task) return false;
+  // A spent plan is the wall before a pane opens, not after it (#47).
+  const wall = (await headroom())?.wall;
+  if (wall) {
+    const until = stamp(wall);
+    log(
+      `⏳ ${task.name} not started — /usage shows this plan spent until ${until}`,
+    );
+    if (state.setCooldown(wall, "usage limit"))
+      await notify(
+        "Runner ⏳ usage limit",
+        `${repoName} ${task.name}\n\nNot started: /usage shows this plan spent. Waiting until ${until}`,
+      );
+    return false;
+  }
   if (cfg.useHerdr && (await paneLive(`task-${task.number}`))) {
     log(`skip ${repoName} — ${task.name} is still running in its pane`);
     return false;
@@ -1260,6 +1286,7 @@ async function check() {
   log(notifyLine);
   log(kanbanLine(cfg.kanban));
   if (cfg.cloud) log("cloud: sends `> Machine: cloud` tasks to cloud sessions");
+  log(roomLine(await headroom(), stamp));
   const isMine = machineFilter(cfg);
   const cooldown = state.cooldownUntil();
   if (cooldown)

@@ -1,9 +1,8 @@
 /**
- * Detect Claude's own usage-limit message in a run's output. There is no API
- * for a headless script to ask "% of session left" ahead of time, so this is
- * reactive: only the CLI's own wording tells us the wall was hit. When it names
- * a real reset moment we honour it exactly; only a message with no time at all
- * falls back to a conservative fixed wait.
+ * Detect Claude's own usage-limit message in a run's output. headroom.js asks
+ * `/usage` before a run, but a wall hit mid-run shows only here, in the CLI's own
+ * wording. When it names a real reset moment we honour it exactly; only a message
+ * with no time at all falls back to a conservative fixed wait.
  */
 
 import { readFileSync } from "node:fs";

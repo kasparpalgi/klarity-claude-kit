@@ -718,9 +718,30 @@ aistudio.google.com) in `~/.config/kanban-runner.env`.
 
 ### Usage limits
 
-There's no API for the runner to ask "how much session is left" ahead of time — it only
-finds out when the CLI itself says the wall was hit. When a run's output shows that, the
-runner stops: every repo sits idle until the reset time recorded in `src/state.js`'s
+**Before a task** the runner asks its own plan (`src/headroom.js`, #47): `claude -p /usage
+--output-format stream-json --verbose` answers in a few seconds, spends no tokens, and carries
+the plan's meters as `usage_report` (the Agent SDK's `SDKUsageReport`). The fullest plan-wide
+meter (5-hour session or weekly; a meter scoped to one model is left out) is how full the plan
+is. `--check` shows it as `plan: 73% used`. Two things follow from it:
+
+- **A runner with more room gets an Auto task first.** Below half used a runner claims at
+  once. Past that it leaves the task to the others for a minute per 10 points, counted from
+  the task file's last commit, so every runner counts from the same moment: at 60% it claims
+  after one minute, at 90% after four, and when nobody fresher came, after five at most.
+  Before this, dell claimed a card with too little of its 5-hour window left, and the card
+  sat on `⏳ Waiting on dell` for an hour while the other runners were idle. A task addressed to a
+  machine never waits like this. The log says it once per task, as
+  `this plan is 90% used, so it waits up to 4 min for a runner with more room`.
+- **A spent meter is the wall before a pane opens.** When a plan-wide meter reads 100% and no
+  usage credits carry on past it, the runner starts nothing and waits until a minute past
+  that meter's reset, exactly as if a run had hit the wall (below), hand-over included.
+
+No report (an API key, a CLI older than the report, a token without `user:profile`) reads as
+unknown, and the runner claims as it did before. The probe runs at most once a minute, in the
+temp folder, with no MCP servers and no session saved.
+
+A wall hit mid-run still shows only in the CLI's own words. When a run's output shows it,
+the runner stops: every repo sits idle until the reset time recorded in `src/state.js`'s
 `cooldownUntil`. It does not retry at a cheaper tier, because the 5-hour and weekly walls
 cover every model and effort alike, so a cheaper tier only meets the same wall within
 seconds (server 026, tekdok 466). The reset moment comes from the CLI's own message — the
@@ -869,6 +890,7 @@ bootstrap`, so after changing it run `bootout` + `bootstrap`; a systemd runner r
 | `src/screenshots.js`  | a UI task's screenshots → attachments on its card                                                         |
 | `src/claim.js`        | claim an Auto (unaddressed) task on its Kanban card before running it                                     |
 | `src/handover.js`     | at the usage wall, this machine's waiting tasks back to Auto for a free runner                            |
+| `src/headroom.js`     | this machine's plan from `claude -p /usage`: the wall before a run, a fuller plan leaves Auto tasks first |
 | `src/worktree.js`     | a task's own branch and worktree, removing it again; for pull-request repos, shipping it as a PR          |
 | `src/land.js`         | push-to-main repos: land a run's commits on the base branch from its worktree, catch the clone up         |
 | `src/sweep.js`        | worktrees and branches a run left behind, put away once their task is over                                |

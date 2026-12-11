@@ -83,6 +83,7 @@ import { onboard } from "./onboard.js";
 import { offboard } from "./offboard.js";
 import { selfUpdate } from "./selfUpdate.js";
 import { syncSecrets } from "./secrets.js";
+import { reportPeers } from "./peers.js";
 import { trustProject } from "./trust.js";
 import { findSessionFile, projectDir, recordUsage } from "./sessionUsage.js";
 import { watchLink } from "./sessionLink.js";
@@ -1191,22 +1192,13 @@ async function retire() {
  * source machine lists `peers`, so only it pushes. A board adopted on this sweep gets
  * its `.env` on the next, once the peer has cloned it too (#47).
  */
-const unreachable = new Set();
-
 async function pushSecrets() {
   if (!Object.keys(cfg.peers).length) return;
   const out = await syncSecrets({ log }).catch((err) => {
     log("secrets sync failed:", err.message);
     return {};
   });
-  // Said on the edge: a peer that is switched off would otherwise log every sweep.
-  for (const [host, { error }] of Object.entries(out)) {
-    if (error && !unreachable.has(host))
-      log(`🔑 ${host} unreachable: ${error}`);
-    if (!error && unreachable.has(host)) log(`🔑 ${host} reachable again`);
-    if (error) unreachable.add(host);
-    else unreachable.delete(host);
-  }
+  await reportPeers(out, log);
 }
 
 /**

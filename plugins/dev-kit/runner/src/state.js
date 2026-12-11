@@ -20,6 +20,7 @@ const EMPTY = {
   cooldownUntil: 0,
   lastRepo: null,
   boarded: [],
+  peersDown: {},
 };
 
 function read() {
@@ -214,4 +215,22 @@ export function once(key) {
   s.noted = [...noted, key].slice(-500);
   write(s);
   return true;
+}
+
+/**
+ * One sweep's answer from a peer → `{ fails, since }`: failed sweeps in a row and when
+ * the first was. An answer returns the outage it ends, or null when there was none.
+ * Kept here because every runner update restarts us, and a restart is no new outage (#45).
+ */
+export function peerSweep(host, ok, now = Date.now()) {
+  const s = read();
+  const was = s.peersDown[host] ?? null;
+  if (ok && !was) return null;
+  const outage = ok
+    ? was
+    : { fails: (was?.fails ?? 0) + 1, since: was?.since ?? now };
+  if (ok) delete s.peersDown[host];
+  else s.peersDown[host] = outage;
+  write(s);
+  return outage;
 }

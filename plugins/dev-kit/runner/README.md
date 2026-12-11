@@ -491,8 +491,10 @@ npm run sync-secrets                # do it now rather than wait for the sweep
 | A repo the peer has not cloned yet is skipped                                                       | Its own sweep adopts it; the secrets follow one sweep later                                                     |
 | `COPYFILE_DISABLE=1` on the tar                                                                     | macOS tar adds `._.env` beside each file — not gitignored, so it dirtied 14 repos on the peers and blocked them |
 
-Only a machine with `peers` in its config pushes, which is the Mac alone. A peer that is
-switched off is logged once, and again when it is back.
+Only a machine with `peers` in its config pushes, which is the Mac alone. A peer that
+does not answer is logged once, and again when it is back. Two failed sweeps in a row also ping
+the phone (`Runner ⛔ dell unreachable since 11:47`), as does the recovery; a one-sweep blip stays
+in the log. The outage is kept in `state.json`, so a runner restart does not repeat the ping (#45).
 
 ## Which machine runs it
 
@@ -827,6 +829,7 @@ bootstrap`, so after changing it run `bootout` + `bootstrap`; a systemd runner r
 | `Runner ⏸ needs you`                                                              | the agent is blocked on a prompt — answer it in the relay PWA                                                                                                                                  |
 | `Runner ⛔ blocked` / `Runner ▶ unblocked`                                        | repos stopped / resumed being processable — one note per tick listing them all (`×24`), since one cause (fetch down) flips every repo at once                                                  |
 | `Runner ⛔ task waiting`                                                          | a new task for this machine landed on origin while its repo is blocked                                                                                                                         |
+| `Runner ⛔ … unreachable` / `Runner ▶ … reachable again`                          | a machine in `peers` failed two secrets sweeps in a row, so its cards wait / it answers again                                                                                                  |
 | `Runner ↗ task on a branch`                                                       | work was left on a task branch, pushed, waiting for your merge                                                                                                                                 |
 | `Runner ⇄ PR` / `Runner ✘ → draft PR`                                             | a pull-request repo's session ended on its PR — opened by the agent, or as a draft by the runner (after a failure, with what the session left)                                                 |
 | `Runner ✘ branch did not ship` / `Runner ✘ did not land` / `Runner ✘ no worktree` | a task branch would not push, a push-to-main run's commits would not rebase or push onto the base branch, or its worktree would not open; the work stays in the worktree                       |
@@ -856,6 +859,7 @@ bootstrap`, so after changing it run `bootout` + `bootstrap`; a systemd runner r
 | `src/status.js`       | the run's one live status comment on its card, edited as it goes                                          |
 | `src/selfUpdate.js`   | fast-forward the runner's own checkout so both machines run the same code                                 |
 | `src/secrets.js`      | gitignored secrets → the peers, on the sweep's clock; `npm run sync-secrets` by hand                      |
+| `src/peers.js`        | logs and pings when a peer stops answering the secrets sweep, and when it is back                         |
 | `src/onboard.js`      | connected boards → clones, `config.json` entries, the peer machine. The daemon calls it on a timer        |
 | `src/offboard.js`     | archived or deleted boards → `config.json` entry and clone removed, secrets kept for a restore            |
 | `src/waiting.js`      | tasks on origin that a blocked clone cannot see yet, so the human hears about each one                    |

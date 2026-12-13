@@ -29,3 +29,5 @@ Notes:
 - Horario does not use `.env`: its secrets live in Vault at
   https://office.swordfish-trench.ts.net:8200/ui/vault/secrets/horario/list. Only the Mac
   reaches the tailnet hosts.
+
+_GitHub issue #50 — end the commit subject with `(#50)`._

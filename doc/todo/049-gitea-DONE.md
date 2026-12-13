@@ -32,3 +32,11 @@ _GitHub issue #49 — end the commit subject with `(#49)`._
 - Not covered: unqueue on leaving the agent list, deleting the file with its card, comment
   mirroring, PR repos, offboarding. Other machines need a tailnet ACL change before they can
   clone; the Mac's clone has no `.env` to sync (only `.env.example`).
+- Kanban deploys had failed since 7 Dec (`npm ci`: lockfile missing `picomatch@4.0.7`, so #281
+  never shipped either); lockfile synced, deploy green.
+- Mac: `repos` entry added for `~/Documents/GitHub/CodeNew/horario`. Its origin pointed at
+  `tartu-office…:222`, which no longer resolves; now `ssh://git@gitea.swordfish-trench.ts.net:222/codenew/horario.git`.
+  dev-kit is enabled in the Mac's user settings, so the team's `.claude/settings.json` is untouched.
+- Left for the user: paste the Gitea URL into the Horario app board's repo dialog (no
+  Cloudflare/D1 access from here to find its id), and create the Gitea token. Claude in Chrome
+  was not connected to Claude Code on the Mac.

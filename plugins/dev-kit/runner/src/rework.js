@@ -10,6 +10,8 @@ import { execFile } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { isHosted } from "./gitea.js";
+import { onGitea, prFeedback, teaRepo } from "./giteaPr.js";
 import { carried, fileTask, nextNumber } from "./pr.js";
 import { stemOf } from "./queue.js";
 
@@ -39,6 +41,11 @@ const seen = new Map();
 export async function feedback(repoName, now = Date.now()) {
   const hit = seen.get(repoName);
   if (hit && now - hit.at < 60_000) return hit.prs;
+  if (isHosted(repoName)) {
+    const prs = await prFeedback(repoName);
+    seen.set(repoName, { at: now, prs });
+    return prs;
+  }
   const [owner, name] = repoName.split("/");
   const { stdout } = await run(
     "gh",
@@ -115,7 +122,10 @@ ${[
   ),
 ].join("\n")}
 
-Work on the PR's branch: \`git fetch origin ${pr.headRefName} && git switch ${pr.headRefName}\`. Read each
+Work on the PR's branch: \`git fetch origin ${pr.headRefName} && git switch ${pr.headRefName}\`. ${onGitea(pr.url) ? teaAnswers(pr) : ghAnswers(pr)}
+`;
+
+const ghAnswers = (pr) => `Read each
 thread in full (\`gh pr view ${pr.number} --comments\` and the links above). Every point is either fixed, with a
 test where it fits, or answered with a reasoned pushback — none is skipped. Push to that same branch.
 
@@ -123,8 +133,20 @@ Then answer **every thread** above, starting each reply with \`${MARK}\` so the 
 \`gh api graphql -f query='mutation($id: ID!, $body: String!) { addPullRequestReviewThreadReply(input: {pullRequestReviewThreadId: $id, body: $body}) { comment { url } } }' -f id=<thread> -f body='${MARK} Fixed in <sha>: …'\`.
 Answer a review's own text with \`gh pr comment ${pr.number} --body '${MARK} …'\` and ask its author to look
 again (\`gh pr edit ${pr.number} --add-reviewer <login>\`). Leave resolving threads to the reviewer. Done means
-merged.
-`;
+merged.`;
+
+/** The same on Gitea, with `tea`: a thread is its first review comment's id. */
+const teaAnswers = (pr) => {
+  const r = `-r ${teaRepo(pr.url)}`;
+  return `Read each thread in full
+(\`tea pulls review-comments ${r} ${pr.number}\` and the links above). Every point is either fixed, with a test where
+it fits, or answered with a reasoned pushback — none is skipped. Push to that same branch.
+
+Then answer **every thread** above, starting each reply with \`${MARK}\` so the runner knows it is answered:
+\`tea pulls reply ${r} ${pr.number} <thread> '${MARK} Fixed in <sha>: …'\`. Answer a review's own text with
+\`tea comment ${r} ${pr.number} '${MARK} …'\`. Leave resolving threads to the reviewer. A person merges it once
+CI passes. Done means ready to merge.`;
+};
 
 /**
  * File a rework task for each `todo/*` PR with open feedback, once per round: none

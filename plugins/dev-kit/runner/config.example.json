@@ -30,6 +30,6 @@
 		"mate": "~/Documents/GitHub/klarity-claude-kit/plugins/dev-kit/runner"
 	},
 	"gitea": {
-		"gitea.swordfish-trench.ts.net": "<API token: read/write issues, read repository \u2014 only on a machine that reaches the host>"
+		"gitea.swordfish-trench.ts.net": "<API token: read/write issues and repository \u2014 or leave out and use the host's tea login>"
 	}
 }

@@ -134,10 +134,14 @@ export async function syncHosted(kanban, { repoName, repoPath, dir }) {
       await git(["add", step.to], repoPath);
     }
     const ref = issue ? ` (#${issue})` : "";
-    if (
-      !(await commitPush(repoPath, `docs(todo): ${step.to} from Kanban${ref}`))
-    ) {
-      lines.push(`${step.to}: push refused — next tick tries again`);
+    const refused = await commitPush(
+      repoPath,
+      `docs(todo): ${step.to} from Kanban${ref}`,
+    );
+    if (refused) {
+      lines.push(
+        `${step.to}: push refused (${refused}) — next tick tries again`,
+      );
       continue;
     }
     await runnerApi(kanban, "updateCard", {

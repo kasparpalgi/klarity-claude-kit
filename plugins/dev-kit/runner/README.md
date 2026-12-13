@@ -469,7 +469,7 @@ The daemon log is stdout/stderr from launchd, so its path is whatever
 | `machines`        | every runner id on the board (`cloud` is implied). Listed, a task addressed to none of them is reported once instead of waiting silently. Set it on one runner                                                                           |
 | `peers`           | host → this runner's folder on it; `npm run onboard` repeats itself there over ssh, and the sweep pushes secrets there. Omit on the peer                                                                                                 |
 | `pullRequests`    | repos (`"owner/repo"`) where every change is a pull request — see below. Only a repo whose CI merges green PRs by itself belongs here, or its tasks never finish                                                                         |
-| `gitea`           | host → API token, for boards on a Gitea the Kanban cannot reach — see _Gitea and other private hosts_. Read/write on issues, read on the repository                                                                                      |
+| `gitea`           | host → API token, for boards on a Gitea the Kanban cannot reach — see _Gitea and other private hosts_. Read/write on issues and the repository; without it, the `tea` login for the host                                                 |
 
 ## Secrets on the peers
 
@@ -699,7 +699,21 @@ edited). A linked comment missing on one side was deleted there and goes on the 
 The board's own notes and the runner's status line stay on the card; the run's Results,
 posted on both sides already, are linked rather than copied. Edits are not mirrored. Only
 a card whose issue URL is on this host is synced, so a card moved here from a GitHub board
-keeps its GitHub comments. Pull-request repos are still GitHub-only.
+keeps its GitHub comments.
+
+The token is the `gitea` entry, else the `tea` login whose URL is on that host
+(`~/Library/Application Support/tea/config.yml`, `~/.config/tea/config.yml`), so one
+`tea login add --name gitea --url https://<host> --token <token>` serves the runner and the
+agents, which drive Gitea with `tea`. The token needs read/write on issues and the repository.
+
+**Pull-request repos** (#52): a hosted repo in `pullRequests` runs the same PR flow as GitHub
+through Gitea's API (`src/giteaPr.js`): the session's branch gets a draft, which on Gitea is a
+`WIP: ` title; a review task reviews it and drops the prefix; review feedback files a rework
+task. Its tasks tell the agent to use `tea` instead of `gh`. No merge job merges a ready PR
+there — a person does once CI passes — so no "green but not merged" task is filed. When
+`main` is protected, let the task files through: list `doc/todo/**` under the rule's
+_Unprotected file patterns_. A refused push logs git's reason
+(`push refused (… protected branch …)`).
 
 ## Model & effort
 

@@ -112,3 +112,34 @@ test("unqueue and delete commit, push and tell the Kanban", async () => {
     ["updateCard", "releaseCard", "cards"],
   );
 });
+
+test("a refused push is undone and says why", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { chmodSync, mkdtempSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { commitPush } = await import("../src/hostedFiles.js");
+  const tmp = mkdtempSync(join(tmpdir(), "hostedRefuse-"));
+  const git = (args, cwd) => execFileSync("git", args, { cwd, stdio: "pipe" });
+  git(["init", "-q", "--bare", "-b", "main", "o.git"], tmp);
+  git(["clone", "-q", "o.git", "w"], tmp);
+  const repo = join(tmp, "w");
+  git(["config", "user.email", "t@t"], repo);
+  git(["config", "user.name", "t"], repo);
+  git(["commit", "-q", "--allow-empty", "-m", "init"], repo);
+  git(["push", "-q", "origin", "main"], repo);
+  const hook = join(tmp, "o.git", "hooks", "pre-receive");
+  writeFileSync(
+    hook,
+    "#!/bin/sh\necho 'Not allowed to push to protected branch main' >&2\nexit 1\n",
+  );
+  chmodSync(hook, 0o755);
+  writeFileSync(join(repo, "a.md"), "a\n");
+  git(["add", "a.md"], repo);
+  const why = await commitPush(repo, "docs(todo): a");
+  assert.match(why, /protected branch main/);
+  assert.equal(
+    git(["rev-list", "--count", "HEAD"], repo).toString().trim(),
+    "1",
+  );
+});

@@ -12,6 +12,13 @@ import { execFile } from "node:child_process";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
+import { isHosted } from "./gitea.js";
+import {
+  landed as giteaLanded,
+  listPrs,
+  onGitea,
+  teaReady,
+} from "./giteaPr.js";
 import { autoFinish, git } from "./repo.js";
 import { stemOf } from "./queue.js";
 
@@ -37,6 +44,11 @@ export const forget = (repoName) => seen.delete(repoName);
 export async function prs(repoName, now = Date.now()) {
   const hit = seen.get(repoName);
   if (hit && now - hit.at < MINUTE) return hit;
+  if (isHosted(repoName)) {
+    const out = { at: now, ...(await listPrs(repoName)) };
+    seen.set(repoName, out);
+    return out;
+  }
   const list = async (state, fields, limit) =>
     JSON.parse(
       await gh([
@@ -238,10 +250,14 @@ Pull request #${pr.number} ("${pr.title}", branch \`${pr.headRefName}\`) ${why} 
 
 Review PR #${pr.number}: \`git fetch origin ${pr.headRefName} && git switch ${pr.headRefName}\`, then run
 \`/code-review high\` on \`origin/${base}...HEAD\`. Fix the confirmed findings on that branch with tests
-and push. Summarize the review as a PR comment (\`gh pr comment ${pr.number}\`: findings, what was fixed,
-what was not and why), then \`gh pr ready ${pr.number}\` — CI gates it again and merges it. Done means
-merged.
+and push. ${onGitea(pr.url) ? teaReady(pr) : ghReady(pr)}
 `;
+
+const ghReady = (
+  pr,
+) => `Summarize the review as a PR comment (\`gh pr comment ${pr.number}\`: findings, what was fixed,
+what was not and why), then \`gh pr ready ${pr.number}\` — CI gates it again and merges it. Done means
+merged.`;
 
 const stuckTask = (pr, since) => `> Run with: Sonnet 5 / medium
 
@@ -349,6 +365,13 @@ export async function fileReview({ repoPath, dir, base, pr }) {
 
 const landed = new Map();
 
+async function ghLanded(repoName, n) {
+  const issue = JSON.parse(await gh(["api", `repos/${repoName}/issues/${n}`]));
+  return issue.pull_request
+    ? Boolean(issue.pull_request.merged_at)
+    : issue.state === "closed";
+}
+
 /**
  * `> After: #78` holds a task until #78 is a merged PR or a closed issue — a session
  * starts from the base branch and cannot see work that has not landed there.
@@ -359,12 +382,9 @@ export async function waiting(repoName, task, now = Date.now()) {
     const hit = landed.get(key);
     if (hit === true) continue;
     if (hit && now - hit < MINUTE) return n;
-    const issue = JSON.parse(
-      await gh(["api", `repos/${repoName}/issues/${n}`]),
-    );
-    const done = issue.pull_request
-      ? Boolean(issue.pull_request.merged_at)
-      : issue.state === "closed";
+    const done = isHosted(repoName)
+      ? await giteaLanded(repoName, n)
+      : await ghLanded(repoName, n);
     landed.set(key, done || now);
     if (!done) return n;
   }

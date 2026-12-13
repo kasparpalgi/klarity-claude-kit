@@ -11,22 +11,32 @@ import { issueOf } from "./issue.js";
 import { cardIdOf, runnerApi } from "./kanban.js";
 import { git } from "./repo.js";
 
-/** Commit what is staged and push it, replaying once onto origin; else undo it. */
+/**
+ * Commit what is staged and push it, replaying once onto origin; else undo it. Null
+ * once pushed, else why not: git's own first line, such as a protected branch.
+ */
 export async function commitPush(repoPath, message) {
+  let why = null;
   const ok = (args) =>
     git(args, repoPath).then(
       () => true,
-      () => false,
+      (err) => {
+        why ??= String(err.stderr || err.message)
+          .trim()
+          .split("\n")
+          .find((l) => /\S/.test(l));
+        return false;
+      },
     );
   await git(["commit", "-q", "--no-verify", "-m", message], repoPath);
   if (
     (await ok(["push", "origin", "HEAD"])) ||
     ((await ok(["pull", "--rebase"])) && (await ok(["push", "origin", "HEAD"])))
   )
-    return true;
+    return null;
   await ok(["rebase", "--abort"]);
   await git(["reset", "--keep", "HEAD~1"], repoPath);
-  return false;
+  return why ?? "push refused";
 }
 
 /** The queued file of a card outside the agent list, and its draft's name. */
@@ -48,10 +58,12 @@ export async function unqueue(kanban, { repoPath, dir, names }, card) {
   );
   await git(["mv", step.from, step.to], repoPath);
   const ref = card.github_issue_number ? ` (#${card.github_issue_number})` : "";
-  if (
-    !(await commitPush(repoPath, `docs(todo): ${step.to} back to draft${ref}`))
-  )
-    return `${step.from}: push refused — next tick tries again`;
+  const refused = await commitPush(
+    repoPath,
+    `docs(todo): ${step.to} back to draft${ref}`,
+  );
+  if (refused)
+    return `${step.from}: push refused (${refused}) — next tick tries again`;
   await runnerApi(kanban, "updateCard", {
     id: card.id,
     set: { task_file_path: step.to },
@@ -113,13 +125,14 @@ export async function dropDeleted(
     const issue = issueOf(text);
     await git(["rm", "-q", "--", ...files.map((f) => `${dir}/${f}`)], repoPath);
     const ref = issue ? ` (#${issue})` : "";
-    if (
-      !(await commitPush(
-        repoPath,
-        `docs(todo): delete ${files.join(", ")} with its card${ref}`,
-      ))
-    ) {
-      lines.push(`${files[0]}: push refused — next tick tries again`);
+    const refused = await commitPush(
+      repoPath,
+      `docs(todo): delete ${files.join(", ")} with its card${ref}`,
+    );
+    if (refused) {
+      lines.push(
+        `${files[0]}: push refused (${refused}) — next tick tries again`,
+      );
       continue;
     }
     lines.push(`deleted ${files.join(", ")} with its card`);

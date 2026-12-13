@@ -24,7 +24,7 @@ test("the token is the host's, from config.json", () => {
   const path = join(mkdtempSync(join(tmpdir(), "hosted-")), "config.json");
   writeFileSync(path, JSON.stringify({ gitea: { "g.example.com": "t0k" } }));
   assert.equal(tokenFor("G.example.com/a/b", path), "t0k");
-  assert.equal(tokenFor("h.example.com/a/b", path), null);
+  assert.equal(tokenFor("h.example.com/a/b", path, []), null);
 });
 
 test("numbers a file by its issue unless a file holds that number", () => {

@@ -18,6 +18,8 @@ import {
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
+import { isHosted } from "./gitea.js";
+import * as giteaPr from "./giteaPr.js";
 import { dirtyPaths, git } from "./repo.js";
 import { secretsOf } from "./secrets.js";
 import { untrustGone } from "./trust.js";
@@ -167,6 +169,7 @@ export async function closeWorktree(repoPath, path) {
 
 /** The open PR for `branch`, or null. */
 async function openPr(repoName, branch, cwd) {
+  if (isHosted(repoName)) return giteaPr.openPrOf(repoName, branch);
   const list = JSON.parse(
     await gh(
       [
@@ -280,7 +283,12 @@ export async function shipBranch({
     // The task folder alone is bookkeeping, such as a review session's own rename.
     const undone =
       !existing.isDraft && dirty.some((f) => !f.startsWith(`${dir}/`));
-    if (undone) {
+    const note =
+      "The runner committed work this session left uncommitted and turned the PR back into a draft: it needs a review before it merges.";
+    if (undone && isHosted(repoName)) {
+      await giteaPr.unready(repoName, existing);
+      await giteaPr.comment(repoName, existing.number, note);
+    } else if (undone) {
       await gh(
         ["pr", "ready", String(existing.number), "--undo", "--repo", repoName],
         path,
@@ -293,7 +301,7 @@ export async function shipBranch({
           "--repo",
           repoName,
           "--body",
-          "The runner committed work this session left uncommitted and turned the PR back into a draft: it needs a review before it merges.",
+          note,
         ],
         path,
       );
@@ -311,6 +319,16 @@ export async function shipBranch({
     `The runner opened this draft for \`${dir}/${stem}-TODO.md\`: the session ended without a pull request of its own${leftover ? " and left work uncommitted, now the last commit" : ""}. A review session finishes it and marks it ready.`,
     issue ? `\nCloses #${issue}` : "",
   ].join("\n");
+  const prTitle = `${title}${issue ? ` (#${issue})` : ""}`;
+  if (isHosted(repoName)) {
+    const made = await giteaPr.createDraft(repoName, {
+      base,
+      head: branch,
+      title: prTitle,
+      body,
+    });
+    return { ...made, opened: true, leftover, branch };
+  }
   const url = await gh(
     [
       "pr",
@@ -323,7 +341,7 @@ export async function shipBranch({
       "--head",
       branch,
       "--title",
-      `${title}${issue ? ` (#${issue})` : ""}`,
+      prTitle,
       "--body",
       body,
     ],

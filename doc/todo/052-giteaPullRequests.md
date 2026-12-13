@@ -24,3 +24,5 @@ so the rest of the PR flow does not need to know the host. Horario itself pushes
 - [ ] Review comments on the Gitea PR send the card back for rework as on GitHub.
 - [ ] `npm test` passes; README _Gitea and other private hosts_ no longer says PR repos
       are GitHub-only.
+
+_GitHub issue #52 — end the commit subject with `(#52)`._

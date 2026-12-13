@@ -469,6 +469,7 @@ The daemon log is stdout/stderr from launchd, so its path is whatever
 | `machines`        | every runner id on the board (`cloud` is implied). Listed, a task addressed to none of them is reported once instead of waiting silently. Set it on one runner                                                                           |
 | `peers`           | host → this runner's folder on it; `npm run onboard` repeats itself there over ssh, and the sweep pushes secrets there. Omit on the peer                                                                                                 |
 | `pullRequests`    | repos (`"owner/repo"`) where every change is a pull request — see below. Only a repo whose CI merges green PRs by itself belongs here, or its tasks never finish                                                                         |
+| `gitea`           | host → API token, for boards on a Gitea the Kanban cannot reach — see _Gitea and other private hosts_. Read/write on issues, read on the repository                                                                                      |
 
 ## Secrets on the peers
 
@@ -656,6 +657,37 @@ A repo in `pullRequests` never gets code from the runner on its base branch:
 
 Every session starts with `--settings ~/.kanban-runner/session.json`, which turns off
 Claude's commit and PR attribution lines; commits carry the machine's git identity.
+
+## Gitea and other private hosts
+
+A board can name a repo on another git host: in the board's repo dialog, paste its URL
+under _Gitea or another git host_. It is saved as `host/owner/repo`
+(`gitea.swordfish-trench.ts.net/codenew/horario`). The Kanban runs on Cloudflare and
+cannot reach a host inside the tailnet, so every GitHub route skips such a board and the
+runner does the server's half (`src/hosted.js`), each tick, from the `hostedCards` op:
+
+| What                              | How                                                                                                      |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Every open card off the last list | gets a Gitea issue; its number goes on the card, so the task file is numbered by it                      |
+| A card in the agent list          | gets the `-TODO.md` the Kanban would have written, committed `docs(todo): … from Kanban (#N)` and pushed |
+| Its draft or `-BLOCKED.md`        | renamed to `-TODO.md`, as the Kanban does                                                                |
+| The run lands                     | the results are commented on the issue and it is closed (left open when blocked)                         |
+| A follow-up file                  | becomes a Gitea issue and a Backlog card, as on GitHub                                                   |
+
+Onboarding skips these boards: add the clone to `repos` by hand on each machine that
+can reach the host, and the host's token to `gitea`:
+
+```json
+"repos": { "gitea.swordfish-trench.ts.net/codenew/horario": "~/Documents/GitHub/CodeNew/horario" },
+"gitea": { "gitea.swordfish-trench.ts.net": "<token>" }
+```
+
+Without a token the files are still written and run, with no issues. The Kanban queues a
+file when a card _moves_; the runner sees only where cards _are_, so a finished card
+still in the agent list is queued again only after it has been seen outside it. Not
+covered yet: a card leaving the agent list does not unqueue its file, deleting a card
+does not delete it, comments are not mirrored to the issue, and pull-request repos and
+offboarding are GitHub-only.
 
 ## Model & effort
 
@@ -886,6 +918,7 @@ bootstrap`, so after changing it run `bootout` + `bootstrap`; a systemd runner r
 | `src/waiting.js`      | tasks on origin that a blocked clone cannot see yet, so the human hears about each one                    |
 | `src/scaffold.js`     | one clone → plugin enabled, task folder, CLAUDE.md, dependencies                                          |
 | `src/trust.js`        | pre-answer Claude's folder-trust dialog in `~/.claude.json`                                               |
+| `src/hosted.js`       | a Gitea board: its issues and task files, written by the runner because the Kanban cannot reach the host  |
 | `src/followup.js`     | new follow-up file → GitHub issue → Backlog card, file renamed to the issue number                        |
 | `src/screenshots.js`  | a UI task's screenshots → attachments on its card                                                         |
 | `src/claim.js`        | claim an Auto (unaddressed) task on its Kanban card before running it                                     |

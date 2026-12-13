@@ -21,6 +21,7 @@ import {
   runnerApi,
   titleOf,
 } from "./kanban.js";
+import { gitea, isHosted } from "./hosted.js";
 import { issueOf } from "./issue.js";
 import { numberOf } from "./queue.js";
 import { git } from "./repo.js";
@@ -50,6 +51,13 @@ export function issueName(name, n, names) {
 /** The issue the agent already opened (its line is in the file), else a new one. */
 async function ensureIssue(repoName, text, title) {
   const n = issueOf(text);
+  if (isHosted(repoName))
+    return n
+      ? gitea(repoName, `/issues/${n}`)
+      : gitea(repoName, "/issues", {
+          method: "POST",
+          body: { title, body: text },
+        });
   const args = n
     ? ["api", `repos/${repoName}/issues/${n}`]
     : [

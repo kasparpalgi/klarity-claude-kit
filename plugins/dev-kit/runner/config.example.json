@@ -28,5 +28,8 @@
 		"karel": "~/Documents/GitHub/klarity-claude-kit/plugins/dev-kit/runner",
 		"dell": "~/Documents/GitHub/klarity-claude-kit/plugins/dev-kit/runner",
 		"mate": "~/Documents/GitHub/klarity-claude-kit/plugins/dev-kit/runner"
+	},
+	"gitea": {
+		"gitea.swordfish-trench.ts.net": "<API token: read/write issues, read repository \u2014 only on a machine that reaches the host>"
 	}
 }

@@ -81,6 +81,7 @@ import { catchUp, landWorktree } from "./land.js";
 import { runnerTrees, sweepWorktrees } from "./sweep.js";
 import { fileFollowUps } from "./followup.js";
 import { onboard } from "./onboard.js";
+import { isHosted, syncHosted } from "./hosted.js";
 import { offboard } from "./offboard.js";
 import { selfUpdate } from "./selfUpdate.js";
 import { syncSecrets } from "./secrets.js";
@@ -408,6 +409,13 @@ async function runRepo(repoName, repoPath) {
   for (const line of swept.lines) log(`  ${repoName} ⌫ ${line}`);
   if (swept.landed) return false; // pulled by the next tick's preflight
   await reconcile(repoName, repoPath, dir);
+  if (isHosted(repoName))
+    for (const line of await syncHosted(cfg.kanban, {
+      repoName,
+      repoPath,
+      dir,
+    }).catch((err) => [`hosted board: ${err.message}`]))
+      log(`  ${repoName} ＋ ${line}`);
   const stranded = await warnStranded(
     cfg.kanban,
     { repoName, repoPath, dir },

@@ -44,3 +44,5 @@ Don't print, log or send any value: key names only.
 - [ ] A peer `.env` that only differs in values, or lacks keys, is still overwritten as today.
 - [ ] Unit test for the helper; `npm test` passes.
 - [ ] `node runner/src/secrets.js --dry-run` shows the warning in dry-run mode too.
+
+_GitHub issue #51 — end the commit subject with `(#51)`._

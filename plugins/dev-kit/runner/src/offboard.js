@@ -15,6 +15,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { canonicalName, matchName, resolver } from "./canonical.js";
 import { kanbanOf } from "./config.js";
+import { isHosted } from "./gitea.js";
 import { runnerApi } from "./kanban.js";
 import { repoOf } from "./onboard.js";
 import { dirtyPaths, git } from "./repo.js";
@@ -28,12 +29,23 @@ const CONFIG =
 const expand = (dir) =>
   resolve(dir.startsWith("~/") ? join(homedir(), dir.slice(2)) : dir);
 
+/** A board's repo, lower-cased: `owner/name`, or `host/owner/name` off GitHub (#50). */
+function boardRepo(github) {
+  try {
+    const g = typeof github === "string" ? JSON.parse(github) : github;
+    const full = repoOf(g) ?? (isHosted(g?.full_name) ? g.full_name : null);
+    return full?.toLowerCase();
+  } catch {
+    return undefined;
+  }
+}
+
 /** Lower-cased repos of the boards that are not archived. */
 export const liveRepos = (boards) => [
   ...new Set(
     boards
       .filter((b) => !b.archived_at)
-      .map((b) => repoOf(b.github)?.toLowerCase())
+      .map((b) => boardRepo(b.github))
       .filter(Boolean),
   ),
 ];
@@ -47,7 +59,7 @@ export function gone(repos, boards, known = []) {
   const live = new Set(liveRepos(boards));
   // An empty read is a broken read, never "every board was archived at once".
   if (!live.size) return [];
-  const onABoard = new Set(boards.map((b) => repoOf(b.github)?.toLowerCase()));
+  const onABoard = new Set(boards.map((b) => boardRepo(b.github)));
   const wasLive = new Set(known);
   return Object.keys(repos).filter((r) => {
     const k = r.toLowerCase();
@@ -103,8 +115,9 @@ export async function offboard({
   for (const repo of gone(repos, boards, state.boarded())) {
     // A board moved to the repo's new name is not a retired board: this entry only
     // needs its name updating, which onboarding does, and the clone holds the `.env`.
-    const canon = await name(repo);
-    if (canon && (await matchName(live, canon, name))) continue;
+    const canon = isHosted(repo) ? null : await name(repo);
+    const onGithub = live.filter((r) => !isHosted(r));
+    if (canon && (await matchName(onGithub, canon, name))) continue;
     const dir = expand(repos[repo]);
     const kept = existsSync(dir) ? await whyKeep(dir) : null;
     out.push({ repo, dir: repos[repo], kept });

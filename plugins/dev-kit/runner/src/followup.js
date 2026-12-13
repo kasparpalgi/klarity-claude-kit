@@ -21,7 +21,7 @@ import {
   runnerApi,
   titleOf,
 } from "./kanban.js";
-import { gitea, isHosted } from "./hosted.js";
+import { gitea, isHosted } from "./gitea.js";
 import { issueOf } from "./issue.js";
 import { numberOf } from "./queue.js";
 import { git } from "./repo.js";

@@ -10,7 +10,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
-import { gitea, isHosted } from "./hosted.js";
+import { gitea, isHosted } from "./gitea.js";
 
 const run = promisify(execFile);
 

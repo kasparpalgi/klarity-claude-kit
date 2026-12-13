@@ -3,13 +3,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  isHosted,
-  nextNumber,
-  plan,
-  tokenFor,
-  withIssue,
-} from "../src/hosted.js";
+import { isHosted, tokenFor } from "../src/gitea.js";
+import { nextNumber, plan, withIssue } from "../src/hosted.js";
 
 const D = "doc/todo";
 const card = (over = {}) => ({

@@ -673,6 +673,10 @@ runner does the server's half (`src/hosted.js`), each tick, from the `hostedCard
 | Its draft or `-BLOCKED.md`        | renamed to `-TODO.md`, as the Kanban does                                                                |
 | The run lands                     | the results are commented on the issue and it is closed (left open when blocked)                         |
 | A follow-up file                  | becomes a Gitea issue and a Backlog card, as on GitHub                                                   |
+| A card leaves the agent list      | its `-TODO.md` goes back to its draft and a runner's claim is released, as the Kanban's unqueue (#50)    |
+| A card is deleted                 | its draft, `-TODO.md` and `.log` go (not a finished stem) and its issue is closed                        |
+| Comments                          | mirrored both ways between the card and its issue, deletions too (`src/hostedComments.js`)               |
+| The board is archived             | offboarding drops the clone and its `repos` entry, as for a GitHub board                                 |
 
 Onboarding skips these boards: add the clone to `repos` by hand on each machine that
 can reach the host, and the host's token to `gitea`:
@@ -682,12 +686,20 @@ can reach the host, and the host's token to `gitea`:
 "gitea": { "gitea.swordfish-trench.ts.net": "<token>" }
 ```
 
-Without a token the files are still written and run, with no issues. The Kanban queues a
-file when a card _moves_; the runner sees only where cards _are_, so a finished card
-still in the agent list is queued again only after it has been seen outside it. Not
-covered yet: a card leaving the agent list does not unqueue its file, deleting a card
-does not delete it, comments are not mirrored to the issue, and pull-request repos and
-offboarding are GitHub-only.
+Without a token the files are still written and run, with no issues or comments. The
+Kanban acts when a card _moves_; the runner sees only where cards _are_. So a finished
+card still in the agent list is queued again only after it has been seen outside it; a
+card outside the list still naming a `-TODO.md` was dragged out; and an unfinished file
+whose card the Kanban no longer has (`cards` by id, not just off this board) was deleted.
+
+Comments are linked twice, because a poll cannot see a deletion: the card comment holds
+the Gitea comment's id, and the Gitea comment ends in an invisible
+`<!-- kanban:<card comment id> -->` (one on a Gitea comment copied to the card shows it as
+edited). A linked comment missing on one side was deleted there and goes on the other.
+The board's own notes and the runner's status line stay on the card; the run's Results,
+posted on both sides already, are linked rather than copied. Edits are not mirrored. Only
+a card whose issue URL is on this host is synced, so a card moved here from a GitHub board
+keeps its GitHub comments. Pull-request repos are still GitHub-only.
 
 ## Model & effort
 

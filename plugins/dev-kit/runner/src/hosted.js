@@ -11,67 +11,16 @@
  * The Kanban writes a file when a card *moves*; a poll only sees where cards *are*. A
  * card still in the agent list after its run would be queued again forever, so a
  * finished file is queued again only for a card seen outside the list since (`left`).
+ * Unqueue, delete and the comment thread are hostedFiles.js and hostedComments.js (#50).
  */
 
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  writeFileSync,
-} from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { gitea, tokenFor } from "./gitea.js";
+import { syncComments } from "./hostedComments.js";
+import { commitPush, dropDeleted, unqueue } from "./hostedFiles.js";
 import { runnerApi } from "./kanban.js";
 import { git } from "./repo.js";
-
-const CONFIG =
-  process.env.KANBAN_RUNNER_CONFIG ??
-  join(dirname(dirname(fileURLToPath(import.meta.url))), "config.json");
-
-/** `host/owner/repo` — a repo on a host other than GitHub. */
-export const isHosted = (repoName) =>
-  /^[\w-]+(\.[\w-]+)+\/[\w.-]+\/[\w.-]+$/.test(repoName ?? "");
-
-/** The API token for the repo's host: config.json `gitea: { "<host>": "<token>" }`. */
-export function tokenFor(repoName, path = CONFIG) {
-  try {
-    const host = repoName.split("/")[0].toLowerCase();
-    return JSON.parse(readFileSync(path, "utf8")).gitea?.[host] ?? null;
-  } catch {
-    return null;
-  }
-}
-
-/** Gitea's REST API under the repo: `/issues`, `/issues/7/comments`… */
-export async function gitea(
-  repoName,
-  path,
-  { method = "GET", body, token = tokenFor(repoName) } = {},
-) {
-  if (!token)
-    throw new Error(
-      `no gitea token for ${repoName.split("/")[0]} in config.json`,
-    );
-  const [host, owner, repo] = repoName.split("/");
-  const res = await fetch(
-    `https://${host}/api/v1/repos/${owner}/${repo}${path}`,
-    {
-      method,
-      headers: {
-        Authorization: `token ${token}`,
-        "Content-Type": "application/json",
-      },
-      body: body && JSON.stringify(body),
-      signal: AbortSignal.timeout(30_000),
-    },
-  );
-  if (!res.ok)
-    throw new Error(
-      `gitea ${method} ${path}: ${res.status} ${(await res.text()).slice(0, 200)}`,
-    );
-  return res.status === 204 ? null : res.json();
-}
 
 const pad = (n) => String(n).padStart(3, "0");
 
@@ -121,23 +70,6 @@ export function plan(card, names, dir, issue, seenOut = left.has(card.id)) {
   };
 }
 
-/** Push the commit, replaying it onto origin once; a commit that will not go is undone. */
-async function push(repoPath) {
-  const ok = (args) =>
-    git(args, repoPath).then(
-      () => true,
-      () => false,
-    );
-  if (
-    (await ok(["push", "origin", "HEAD"])) ||
-    ((await ok(["pull", "--rebase"])) && (await ok(["push", "origin", "HEAD"])))
-  )
-    return true;
-  await ok(["rebase", "--abort"]);
-  await git(["reset", "--keep", "HEAD~1"], repoPath);
-  return false;
-}
-
 async function fileIssue(kanban, repoName, card) {
   const issue = await gitea(repoName, "/issues", {
     method: "POST",
@@ -157,31 +89,43 @@ async function fileIssue(kanban, repoName, card) {
   return issue.number;
 }
 
-/** One pass over the board: issues first, then the agent list's task files. Log lines. */
+/** One pass over the board: issues, the agent list's files, comments, deletions. */
 export async function syncHosted(kanban, { repoName, repoPath, dir }) {
   const board = await runnerApi(kanban, "hostedCards", { repo: repoName });
   if (!board) return [];
   const lines = [];
+  const fail = (what) => (err) => lines.push(`${what}: ${err.message}`);
   const last = board.lists.at(-1)?.id;
   const token = tokenFor(repoName);
+  const issueApi = (path, opts) => gitea(repoName, path, opts);
+  const host = `https://${repoName.split("/")[0].toLowerCase()}/`;
+  const ours = (card) => card.github_url?.toLowerCase().startsWith(host);
+  const names = () =>
+    existsSync(join(repoPath, dir)) ? readdirSync(join(repoPath, dir)) : [];
   for (const card of board.cards) {
     let issue = card.github_issue_number;
     if (!issue && token && card.list_id !== last)
       issue = await fileIssue(kanban, repoName, card).then(
         (n) => (lines.push(`issue #${n} filed for "${card.title}"`), n),
-        (err) => (
-          lines.push(`issue for "${card.title}": ${err.message}`),
-          null
-        ),
+        (err) => (fail(`issue for "${card.title}"`)(err), null),
+      );
+    // Only an issue on this host: a card moved here from a GitHub board keeps its own.
+    if (ours(card) && token && card.list_id !== last)
+      await syncComments(kanban, issueApi, { card, userId: board.userId }).then(
+        (l) => lines.push(...l),
+        fail(`#${issue} comments`),
       );
     if (card.list_id !== board.agentList) {
       left.add(card.id);
+      const line = await unqueue(
+        kanban,
+        { repoPath, dir, names: names() },
+        card,
+      ).catch(fail(card.task_file_path));
+      if (typeof line === "string") lines.push(line);
       continue;
     }
-    const names = existsSync(join(repoPath, dir))
-      ? readdirSync(join(repoPath, dir))
-      : [];
-    const step = plan(card, names, dir, issue);
+    const step = plan(card, names(), dir, issue);
     if (!step) continue;
     if (step.from) await git(["mv", step.from, step.to], repoPath);
     else {
@@ -190,17 +134,9 @@ export async function syncHosted(kanban, { repoName, repoPath, dir }) {
       await git(["add", step.to], repoPath);
     }
     const ref = issue ? ` (#${issue})` : "";
-    await git(
-      [
-        "commit",
-        "-q",
-        "--no-verify",
-        "-m",
-        `docs(todo): ${step.to} from Kanban${ref}`,
-      ],
-      repoPath,
-    );
-    if (!(await push(repoPath))) {
+    if (
+      !(await commitPush(repoPath, `docs(todo): ${step.to} from Kanban${ref}`))
+    ) {
       lines.push(`${step.to}: push refused — next tick tries again`);
       continue;
     }
@@ -211,5 +147,12 @@ export async function syncHosted(kanban, { repoName, repoPath, dir }) {
     left.delete(card.id);
     lines.push(`${step.to} queued from the board`);
   }
+  const onBoard = new Set(board.cards.map((c) => c.id));
+  await dropDeleted(kanban, issueApi, {
+    repoPath,
+    dir,
+    names: names(),
+    onBoard,
+  }).then((l) => lines.push(...l), fail("deleted cards"));
   return lines;
 }

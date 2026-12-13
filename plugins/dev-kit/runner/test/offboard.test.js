@@ -144,3 +144,20 @@ test("offboard(): a clone with unpushed work is unwatched but left on disk", asy
   assert.ok(existsSync(join(dir, "notes.md")));
   assert.deepEqual(JSON.parse(readFileSync(configPath, "utf8")).repos, {});
 });
+
+test("gone(): an archived Gitea board's repo goes too (#50)", () => {
+  const hosted = (archived_at) => ({
+    github: JSON.stringify({
+      host: "g.example.net",
+      owner: "codenew",
+      repo: "horario",
+      full_name: "g.example.net/codenew/horario",
+    }),
+    archived_at,
+  });
+  const repos = { "g.example.net/codenew/horario": "", "a/live": "" };
+  assert.deepEqual(gone(repos, [board("a/live"), hosted("2026-12-13")]), [
+    "g.example.net/codenew/horario",
+  ]);
+  assert.deepEqual(gone(repos, [board("a/live"), hosted(null)]), []);
+});

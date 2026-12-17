@@ -49,6 +49,8 @@ export function loadConfig(
     // Start every session with `claude --chrome`, so /todo can drive the paired Chrome (Claude in
     // Chrome). On by default: without a connected browser the tools just say so.
     chrome: file.chrome ?? true,
+    // CodeGraph's index for a repo with this many tracked source files (codegraph.js). 0: never.
+    codegraphMinFiles: file.codegraphMinFiles ?? 200,
     // Send `> Machine: cloud` tasks to Claude Code cloud sessions (#86). They run on
     // this machine's account, so set it on one runner only: two would both send them.
     cloud: file.cloud ?? false,

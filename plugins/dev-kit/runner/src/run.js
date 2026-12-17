@@ -88,6 +88,7 @@ import { selfUpdate } from "./selfUpdate.js";
 import { syncSecrets } from "./secrets.js";
 import { reportPeers } from "./peers.js";
 import { trustProject } from "./trust.js";
+import { codegraphArgs } from "./codegraph.js";
 import { findSessionFile, projectDir, recordUsage } from "./sessionUsage.js";
 import { watchLink } from "./sessionLink.js";
 import { todoPrompt } from "./retry.js";
@@ -148,7 +149,12 @@ const SESSION_SETTINGS = join(homedir(), ".kanban-runner", "session.json");
 mkdirSync(dirname(SESSION_SETTINGS), { recursive: true });
 writeFileSync(
   SESSION_SETTINGS,
-  JSON.stringify({ tui: "default", attribution: { commit: "", pr: "" } }),
+  JSON.stringify({
+    tui: "default",
+    attribution: { commit: "", pr: "" },
+    // Asks nothing where the session has it (codegraph.js); a no-op where it has not.
+    permissions: { allow: ["mcp__codegraph"] },
+  }),
 );
 
 /**
@@ -188,6 +194,8 @@ async function runTask({
     // Claude in Chrome from the first turn, in every repo (ezysmart-web 074): a session only
     // gets the browser tools it was started with, so reconnecting the extension later is too late.
     ...(cfg.chrome ? ["--chrome"] : []),
+    // Never what stops a run: without the index the session works as it always did.
+    ...(await codegraphArgs(cwd, log, cfg.codegraphMinFiles).catch(() => [])),
   ];
   // Before the pane, not at clone time: a repo added to config.json by hand, or
   // cloned by the peer, never passed through onboarding.

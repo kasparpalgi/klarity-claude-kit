@@ -383,6 +383,15 @@ halfway used to sit in the clone and stall every later task in the repo (tasks 0
 gitignored secrets and, with a lockfile, `npm ci` (the pane opens after it; the journal
 says `npm ci in the new worktree`).
 
+**Big repos get [CodeGraph](https://github.com/colbymchenry/codegraph).** A worktree with
+`codegraphMinFiles` (default 200) tracked source files is indexed with
+`npx @colbymchenry/codegraph init` before the pane opens (journal: `codegraph index took
+Ns`; ~20s for 550 files), and the session starts with `--mcp-config` for its one
+`codegraph_explore` tool: a symbol's source, its call paths and blast radius in one call
+instead of a dozen greps and reads. Nothing to install; `.codegraph/` is in the clone's
+`.git/info/exclude`; the server runs per session (`CODEGRAPH_NO_DAEMON`), so nothing
+outlives the worktree. A failed index only means the session runs without it.
+
 - **Push-to-main repos** run on branch `run/<stem>`, made from the clone's `HEAD` and
   tracking `origin/main`, so the agent's `git pull` works as usual. `/todo` pushes with
   `git push origin HEAD:main` (git will not check `main` out twice). When the session
@@ -448,28 +457,29 @@ The daemon log is stdout/stderr from launchd, so its path is whatever
 
 `config.json` is gitignored.
 
-| Key               | Meaning                                                                                                                                                                                                                                  |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pollSeconds`     | how often to pull (default 60)                                                                                                                                                                                                           |
-| `repos`           | `"owner/repo"` → local clone path; `~/` is expanded at runtime                                                                                                                                                                           |
-| `useHerdr`        | run Claude in a herdr pane, visible on the phone (default false)                                                                                                                                                                         |
-| `unattended`      | on the herdr path, skip permissions instead of asking (true here)                                                                                                                                                                        |
-| `chrome`          | start every session with `claude --chrome` so it can drive the paired Chrome (default true). A session only gets the browser tools it started with                                                                                       |
-| `remoteControl`   | on the herdr path, also open the session in claude.ai/code and the Claude app (default false). See _Remote Control_ below                                                                                                                |
-| `cloud`           | send `> Machine: cloud` tasks to Claude Code cloud sessions (default false). One runner only, on the account the sessions should bill. See _Cloud_ below                                                                                 |
-| `handOver`        | at the usage wall, put this machine's waiting tasks back on Auto for a free runner (default false). See _Usage limits_                                                                                                                   |
-| `taskMinutes`     | cap on one `/todo` run (default 240) — only a still-`working` agent ever reaches it, so it guards against a hung agent, not a long task. At 45, Opus/high tasks with an E2E run were parked mid-work and re-run (tekdok 034, kanban 206) |
-| `blockedMinutes`  | how long to wait for a human to answer a prompt (default 30)                                                                                                                                                                             |
-| `machine`         | this computer's id — a string or a list of spellings it answers to. Unset means it is the only runner and takes every task                                                                                                               |
-| `codeRoot`        | where onboarding looks for clones and puts new ones (default `~/Documents/GitHub`)                                                                                                                                                       |
-| `onboardMinutes`  | how often the daemon adopts newly connected boards (default 5; `0` turns it off)                                                                                                                                                         |
-| `strandedMinutes` | how often each repo asks the board for a card in the agent list whose `-TODO` file never reached the repo (default 15)                                                                                                                   |
-| `seo`             | repos (`"owner/repo"`) that also get the claude-seo plugin — landing / marketing sites only. A board gets it too with `"seo": true` in its `github` JSON. For an already-onboarded repo, add it here and run `npm run onboard -- --all`  |
-| `auto`            | `false`: claim no Auto (unaddressed) task, run only the ones that name this machine (default true). For a runner on someone else's Claude account, such as tservo                                                                        |
-| `machines`        | every runner id on the board (`cloud` is implied). Listed, a task addressed to none of them is reported once instead of waiting silently. Set it on one runner                                                                           |
-| `peers`           | host → this runner's folder on it; `npm run onboard` repeats itself there over ssh, and the sweep pushes secrets there. Omit on the peer                                                                                                 |
-| `pullRequests`    | repos (`"owner/repo"`) where every change is a pull request — see below. Only a repo whose CI merges green PRs by itself belongs here, or its tasks never finish                                                                         |
-| `gitea`           | host → API token, for boards on a Gitea the Kanban cannot reach — see _Gitea and other private hosts_. Read/write on issues and the repository; without it, the `tea` login for the host                                                 |
+| Key                 | Meaning                                                                                                                                                                                                                                  |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pollSeconds`       | how often to pull (default 60)                                                                                                                                                                                                           |
+| `repos`             | `"owner/repo"` → local clone path; `~/` is expanded at runtime                                                                                                                                                                           |
+| `useHerdr`          | run Claude in a herdr pane, visible on the phone (default false)                                                                                                                                                                         |
+| `unattended`        | on the herdr path, skip permissions instead of asking (true here)                                                                                                                                                                        |
+| `chrome`            | start every session with `claude --chrome` so it can drive the paired Chrome (default true). A session only gets the browser tools it started with                                                                                       |
+| `remoteControl`     | on the herdr path, also open the session in claude.ai/code and the Claude app (default false). See _Remote Control_ below                                                                                                                |
+| `cloud`             | send `> Machine: cloud` tasks to Claude Code cloud sessions (default false). One runner only, on the account the sessions should bill. See _Cloud_ below                                                                                 |
+| `handOver`          | at the usage wall, put this machine's waiting tasks back on Auto for a free runner (default false). See _Usage limits_                                                                                                                   |
+| `taskMinutes`       | cap on one `/todo` run (default 240) — only a still-`working` agent ever reaches it, so it guards against a hung agent, not a long task. At 45, Opus/high tasks with an E2E run were parked mid-work and re-run (tekdok 034, kanban 206) |
+| `blockedMinutes`    | how long to wait for a human to answer a prompt (default 30)                                                                                                                                                                             |
+| `machine`           | this computer's id — a string or a list of spellings it answers to. Unset means it is the only runner and takes every task                                                                                                               |
+| `codeRoot`          | where onboarding looks for clones and puts new ones (default `~/Documents/GitHub`)                                                                                                                                                       |
+| `onboardMinutes`    | how often the daemon adopts newly connected boards (default 5; `0` turns it off)                                                                                                                                                         |
+| `strandedMinutes`   | how often each repo asks the board for a card in the agent list whose `-TODO` file never reached the repo (default 15)                                                                                                                   |
+| `codegraphMinFiles` | tracked source files from which a task's worktree gets the CodeGraph index and MCP (default 200; `0` turns it off). See _Every task in its own worktree_                                                                                 |
+| `seo`               | repos (`"owner/repo"`) that also get the claude-seo plugin — landing / marketing sites only. A board gets it too with `"seo": true` in its `github` JSON. For an already-onboarded repo, add it here and run `npm run onboard -- --all`  |
+| `auto`              | `false`: claim no Auto (unaddressed) task, run only the ones that name this machine (default true). For a runner on someone else's Claude account, such as tservo                                                                        |
+| `machines`          | every runner id on the board (`cloud` is implied). Listed, a task addressed to none of them is reported once instead of waiting silently. Set it on one runner                                                                           |
+| `peers`             | host → this runner's folder on it; `npm run onboard` repeats itself there over ssh, and the sweep pushes secrets there. Omit on the peer                                                                                                 |
+| `pullRequests`      | repos (`"owner/repo"`) where every change is a pull request — see below. Only a repo whose CI merges green PRs by itself belongs here, or its tasks never finish                                                                         |
+| `gitea`             | host → API token, for boards on a Gitea the Kanban cannot reach — see _Gitea and other private hosts_. Read/write on issues and the repository; without it, the `tea` login for the host                                                 |
 
 ## Secrets on the peers
 

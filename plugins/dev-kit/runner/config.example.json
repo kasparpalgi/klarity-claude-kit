@@ -9,6 +9,7 @@
 	"cloud": false,
 	"handOver": true,
 	"taskMinutes": 45,
+	"codegraphMinFiles": 200,
 	"classifier": "Opus / low",
 	"blockedMinutes": 30,
 	"repos": {

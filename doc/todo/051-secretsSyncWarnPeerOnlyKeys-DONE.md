@@ -51,7 +51,7 @@ _GitHub issue #51 — end the commit subject with `(#51)`._
 **Files changed**
 - created `plugins/dev-kit/runner/src/secretKeys.js`: `keysOf`, `peerOnlyKeys`, `KEYS_SED`, `parseKeys`, `holdBack`
 - created `plugins/dev-kit/runner/src/savedSecrets.js`: offboard save/restore moved out of `secrets.js` to keep it under 200 lines (198)
-- modified `src/secrets.js`, `src/onboard.js`, `src/offboard.js` (imports), `test/secrets.test.js`, `test/offboard.test.js` (import), `README.md` (new rule row, module table), `package.json` 0.46.0 → 0.47.0
+- modified `src/secrets.js`, `src/onboard.js`, `src/offboard.js` (imports), `test/secrets.test.js`, `test/offboard.test.js` (import), `README.md` (new rule row, module table), `package.json` → 0.48.0 (#55 had taken 0.47.0)
 
 **Verification**
 - `npm test`: 317/317 pass

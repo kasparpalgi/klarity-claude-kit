@@ -43,3 +43,24 @@ Don't print, log or send any value: key names only.
 _From Kanban card `2c4b78e8-0c91-443e-836f-b453d1d06dfc`, moved to the agent list._
 
 _GitHub issue #51 — end the commit subject with `(#51)`._
+
+## Results
+
+**Summary** — Before overwriting a stale `.env*` that exists on a peer, the sync now asks the peer (one extra ssh call, only for those files) for its **key names** via `sed`. If the peer has a key the Mac's copy lacks, that file is held back and logged every sweep: `⚠️ karel kept o/r: .env has CLOUDFLARE_API_TOKEN — add them on the Mac`. `syncSecrets` returns `{sent, held, error}` per host. Other stale files sync as before. No values are read remotely, sent or logged.
+
+**Files changed**
+- created `plugins/dev-kit/runner/src/secretKeys.js`: `keysOf`, `peerOnlyKeys`, `KEYS_SED`, `parseKeys`, `holdBack`
+- created `plugins/dev-kit/runner/src/savedSecrets.js`: offboard save/restore moved out of `secrets.js` to keep it under 200 lines (198)
+- modified `src/secrets.js`, `src/onboard.js`, `src/offboard.js` (imports), `test/secrets.test.js`, `test/offboard.test.js` (import), `README.md` (new rule row, module table), `package.json` 0.46.0 → 0.47.0
+
+**Verification**
+- `npm test`: 317/317 pass
+- Simulated peer (a fake `ssh` on PATH running locally, two git repos, `KANBAN_RUNNER_CONFIG`): `--dry-run` and the real run both printed the warning. The peer's `.env` with `CLOUDFLARE_API_TOKEN` was left byte-identical, and `.env.local` (which only differed in values) was overwritten. The token value appeared in no output.
+
+**Acceptance criteria**
+- [x] A peer `.env` with an extra key is left untouched, and the warning names host, repo, file and key names: simulated run, `⚠️ karel kept o/r: .env has CLOUDFLARE_API_TOKEN — add them on the Mac`; test `holdBack: a file with a peer-only key is kept`
+- [x] Differing values or missing keys are still overwritten: test `peerOnlyKeys` (`[]` for both); the simulated `.env.local` was overwritten
+- [x] Unit tests for the helper (`peerOnlyKeys`, `parseKeys + KEYS_SED`, `holdBack`); `npm test` passes
+- [x] `node src/secrets.js --dry-run` shows the warning: simulated dry run, above. This machine has no `config.json`/`peers`, so it was not run against the real fleet.
+
+**Deviations** — `reportPeers` is unchanged. The warning goes through the sweep's `log` and comes back in `out[host].held`; there is no phone ping, because it would fire every sweep. To stay under 200 lines, save/restore moved to `savedSecrets.js`.

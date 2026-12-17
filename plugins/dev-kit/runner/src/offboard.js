@@ -19,7 +19,7 @@ import { isHosted } from "./gitea.js";
 import { runnerApi } from "./kanban.js";
 import { repoOf } from "./onboard.js";
 import { dirtyPaths, git } from "./repo.js";
-import { saveSecrets } from "./secrets.js";
+import { saveSecrets } from "./savedSecrets.js";
 import * as state from "./state.js";
 
 const CONFIG =

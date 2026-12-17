@@ -15,7 +15,7 @@ const tmp = mkdtempSync(join(tmpdir(), "offboard-"));
 process.env.KANBAN_RUNNER_STATE = join(tmp, "state.json");
 process.env.KANBAN_RUNNER_ARCHIVE = join(tmp, "archived");
 const { gone, offboard, whyKeep } = await import("../src/offboard.js");
-const { restoreSecrets } = await import("../src/secrets.js");
+const { restoreSecrets } = await import("../src/savedSecrets.js");
 const state = await import("../src/state.js");
 
 const board = (full_name, archived_at = null) => ({

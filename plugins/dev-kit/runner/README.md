@@ -493,14 +493,15 @@ npm run sync-secrets -- --dry-run   # what would go where
 npm run sync-secrets                # do it now rather than wait for the sweep
 ```
 
-| Rule                                                                                                | Why                                                                                                             |
-| --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Files: `.env*` (not `.example`/`.sample`), `hasura/config.yaml`, `.secrets/` — only when gitignored | A committed file is git's job                                                                                   |
-| Repos match by `owner/repo` key, not path                                                           | `job` is `customers/job` here and `job` on Dell                                                                 |
-| A differing file is overwritten from the Mac                                                        | One source of truth; edit secrets on the Mac                                                                    |
-| A file only the peer has is never touched                                                           | Put a peer-only override in a file the Mac does not have                                                        |
-| A repo the peer has not cloned yet is skipped                                                       | Its own sweep adopts it; the secrets follow one sweep later                                                     |
-| `COPYFILE_DISABLE=1` on the tar                                                                     | macOS tar adds `._.env` beside each file — not gitignored, so it dirtied 14 repos on the peers and blocked them |
+| Rule                                                                                                                               | Why                                                                                                                               |
+| ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Files: `.env*` (not `.example`/`.sample`), `hasura/config.yaml`, `.secrets/` — only when gitignored                                | A committed file is git's job                                                                                                     |
+| Repos match by `owner/repo` key, not path                                                                                          | `job` is `customers/job` here and `job` on Dell                                                                                   |
+| A differing file is overwritten from the Mac                                                                                       | One source of truth; edit secrets on the Mac                                                                                      |
+| …unless the peer's `.env*` has a key the Mac lacks: that file is kept and logged (`⚠️ karel kept o/r: .env has TOKEN`) every sweep | A task on karel added a token and the next sweep deleted it (#51). Add the key on the Mac; only key names are compared and logged |
+| A file only the peer has is never touched                                                                                          | Put a peer-only override in a file the Mac does not have                                                                          |
+| A repo the peer has not cloned yet is skipped                                                                                      | Its own sweep adopts it; the secrets follow one sweep later                                                                       |
+| `COPYFILE_DISABLE=1` on the tar                                                                                                    | macOS tar adds `._.env` beside each file — not gitignored, so it dirtied 14 repos on the peers and blocked them                   |
 
 Only a machine with `peers` in its config pushes, which is the Mac alone. A peer that
 does not answer is logged once, and again when it is back. Two failed sweeps in a row also ping
@@ -948,6 +949,8 @@ bootstrap`, so after changing it run `bootout` + `bootstrap`; a systemd runner r
 | `src/status.js`       | the run's one live status comment on its card, edited as it goes                                          |
 | `src/selfUpdate.js`   | fast-forward the runner's own checkout so both machines run the same code                                 |
 | `src/secrets.js`      | gitignored secrets → the peers, on the sweep's clock; `npm run sync-secrets` by hand                      |
+| `src/secretKeys.js`   | `.env*` key names (never values), so the sync holds back a file that would lose a peer's key              |
+| `src/savedSecrets.js` | an offboarded clone's secrets, kept until its board is restored                                           |
 | `src/peers.js`        | logs and pings when a peer stops answering the secrets sweep, and when it is back                         |
 | `src/onboard.js`      | connected boards → clones, `config.json` entries, the peer machine. The daemon calls it on a timer        |
 | `src/offboard.js`     | archived or deleted boards → `config.json` entry and clone removed, secrets kept for a restore            |

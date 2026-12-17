@@ -35,7 +35,7 @@ import {
 import { kanbanOf } from "./config.js";
 import { runnerApi } from "./kanban.js";
 import { scaffold } from "./scaffold.js";
-import { restoreSecrets } from "./secrets.js";
+import { restoreSecrets } from "./savedSecrets.js";
 
 const exec = promisify(execFile);
 const HERE = dirname(dirname(fileURLToPath(import.meta.url)));

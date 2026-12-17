@@ -7,25 +7,18 @@
  * needed a database URL failed there and passed here (#47). This machine is the
  * source: every file it holds that differs from the peer's copy is sent; files only
  * the peer has are never touched, so a peer-only override belongs in a file the Mac
- * does not have.
+ * does not have. A `.env*` holding a key the Mac lacks is held back, not overwritten.
  *
  * Repos match by key, not path — `job` is `customers/job` here and `job` on Dell.
  */
 
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import {
-  cpSync,
-  existsSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  statSync,
-} from "node:fs";
-import { homedir } from "node:os";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { loadConfig } from "./config.js";
+import { KEYS_SED, holdBack, isEnv, parseKeys } from "./secretKeys.js";
 
 const exec = promisify(execFile);
 const SSH = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10"];
@@ -78,30 +71,6 @@ export async function secretsOf(dir) {
   );
 }
 
-/** A removed clone's secrets, waiting for its board to come back (#65). The Mac is the source peers copy from. */
-export const savedSecretsOf = (repo) =>
-  join(
-    process.env.KANBAN_RUNNER_ARCHIVE ??
-      join(homedir(), ".kanban-runner", "archived"),
-    repo.toLowerCase().replace("/", "__"),
-  );
-
-/** Copy the clone's secrets aside before it is deleted. Returns how many. */
-export async function saveSecrets(repo, dir) {
-  const files = Object.keys(await secretsOf(dir));
-  for (const f of files) cpSync(join(dir, f), join(savedSecretsOf(repo), f));
-  return files.length;
-}
-
-/** Put them back into a fresh clone of a restored board, once. */
-export function restoreSecrets(repo, dir) {
-  const saved = savedSecretsOf(repo);
-  if (!existsSync(saved)) return false;
-  cpSync(saved, dir, { recursive: true });
-  rmSync(saved, { recursive: true, force: true });
-  return true;
-}
-
 /**
  * The peer's answer, `<i> ok` per clone it has and `<i> <hash>  <file>` per file,
  * → `[{ok, sums}]` by repo index. A file the peer lacks is simply absent.
@@ -130,7 +99,7 @@ const ssh = async (host, cmd) =>
     })
   ).stdout;
 
-/** One peer: read its repo map, hash everything in one call, send what differs. */
+/** One peer: read its repo map, hash everything in one call, send what differs unless it would lose a key. */
 async function syncPeer(host, runnerDir, mine, dryRun) {
   const theirs =
     JSON.parse(await ssh(host, `cat ${remotePath(`${runnerDir}/config.json`)}`))
@@ -148,11 +117,29 @@ async function syncPeer(host, runnerDir, mine, dryRun) {
       `(cd ${remotePath(there)} 2>/dev/null && test -d .git && echo ${i} ok && sha256sum ${Object.keys(local.sums).map(q).join(" ")} 2>/dev/null | sed 's/^/${i} /')`,
   );
   const answer = parseSums(await ssh(host, script.join("; ") + "; true"));
+  const work = pairs.map((p, i) => ({
+    ...p,
+    i,
+    files: answer[i]?.ok ? stale(p.local.sums, answer[i].sums) : [], // not cloned there yet
+  }));
+
+  // Key names of each stale `.env*` the peer has: one more call, and only names travel.
+  const asks = work.flatMap(({ i, there, files }) =>
+    files
+      .filter((f) => isEnv(f) && answer[i].sums[f])
+      .map(
+        (f) =>
+          `echo ${q(`# ${i} ${f}`)}; (cd ${remotePath(there)} && ${KEYS_SED} ${q(f)})`,
+      ),
+  );
+  const keys = asks.length
+    ? parseKeys(await ssh(host, asks.join("; ") + "; true"))
+    : {};
 
   const sent = [];
-  for (const [i, { repo, local, there }] of pairs.entries()) {
-    if (!answer[i]?.ok) continue; // not cloned there yet
-    const files = stale(local.sums, answer[i].sums);
+  const held = [];
+  for (const { i, repo, local, there, files: all } of work) {
+    const files = holdBack(repo, local.dir, all, keys[i] ?? {}, held);
     if (!files.length) continue;
     // COPYFILE_DISABLE: macOS tar otherwise adds `._.env` beside each file, which is
     // not gitignored, dirties the peer's tree and blocks the repo there.
@@ -163,11 +150,11 @@ async function syncPeer(host, runnerDir, mine, dryRun) {
       ]);
     sent.push(`${repo}: ${files.join(", ")}`);
   }
-  return sent;
+  return { sent, held };
 }
 
 /**
- * Every peer in `config.json` → `{host: {sent, error}}`. A peer that is down is an
+ * Every peer in `config.json` → `{host: {sent, held, error}}`. A peer that is down is an
  * `error`, not a throw — the caller decides how loudly to say so.
  */
 export async function syncSecrets({ log = console.log, dryRun = false } = {}) {
@@ -178,11 +165,16 @@ export async function syncSecrets({ log = console.log, dryRun = false } = {}) {
   const out = {};
   for (const [host, runnerDir] of Object.entries(cfg.peers)) {
     try {
-      const sent = await syncPeer(host, runnerDir, mine, dryRun);
+      const { sent, held } = await syncPeer(host, runnerDir, mine, dryRun);
       for (const line of sent) log(`🔑 ${host} ← ${line}`);
-      out[host] = { sent, error: null };
+      for (const line of held) log(`⚠️ ${host} kept ${line}`);
+      out[host] = { sent, held, error: null };
     } catch (err) {
-      out[host] = { sent: [], error: String(err.message).split("\n")[0] };
+      out[host] = {
+        sent: [],
+        held: [],
+        error: String(err.message).split("\n")[0],
+      };
     }
   }
   return out;
@@ -190,7 +182,7 @@ export async function syncSecrets({ log = console.log, dryRun = false } = {}) {
 
 if (process.argv[1] && resolve(process.argv[1]).endsWith("secrets.js")) {
   const dryRun = process.argv.includes("--dry-run");
-  const out = await syncSecrets({ dryRun });
+  const out = await syncSecrets({ dryRun }); // logs each sent and held file
   for (const [host, { sent, error }] of Object.entries(out))
     console.log(
       `${host}: ${error ? `unreachable — ${error}` : sent.length ? `${sent.length} repo(s) ${dryRun ? "would be " : ""}updated` : "in sync"}`,

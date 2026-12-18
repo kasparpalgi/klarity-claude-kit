@@ -16,7 +16,20 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 
 const exec = promisify(execFile);
-export const git = (args, cwd) => exec("git", args, { cwd });
+
+/**
+ * Git waits forever on a connection that died without a close. The tick visits repos one
+ * by one, so a single dead fetch on the Mac stopped every repo's queue (#56). Under 1 byte/s
+ * for a minute now fails it. Set on the process, so every git the runner starts has it.
+ */
+process.env.GIT_HTTP_LOW_SPEED_LIMIT ??= "1";
+process.env.GIT_HTTP_LOW_SPEED_TIME ??= "60";
+
+/** The same for an ssh remote, which that setting does not cover. */
+const FETCH_MS = 10 * 60_000;
+
+export const git = (args, cwd) =>
+  exec("git", args, { cwd, timeout: args[0] === "fetch" ? FETCH_MS : 0 });
 const out = async (args, cwd) => (await git(args, cwd)).stdout.trim();
 const ok = (args, cwd) =>
   git(args, cwd).then(

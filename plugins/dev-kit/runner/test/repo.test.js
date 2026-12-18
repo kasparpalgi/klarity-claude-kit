@@ -9,12 +9,14 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   autoFinish,
   commitTaskDir,
   dirtyPaths,
+  git as runnerGit,
   parkDirty,
   preflight,
 } from "../src/repo.js";
@@ -195,4 +197,20 @@ test("adoptOffScript turns an off-script ending into -BLOCKED, and leaves known 
   assert.ok(existsSync(join(path, "doc/todo/076-price-BLOCKED.md")));
   assert.ok(existsSync(join(path, "doc/todo/071-pagesNext.md")));
   assert.deepEqual(await dirtyPaths(path), []);
+});
+
+test("a fetch on a connection that went silent fails instead of hanging (#56)", async (t) => {
+  assert.equal(process.env.GIT_HTTP_LOW_SPEED_TIME, "60");
+  process.env.GIT_HTTP_LOW_SPEED_TIME = "1";
+  t.after(() => (process.env.GIT_HTTP_LOW_SPEED_TIME = "60"));
+  const sockets = [];
+  const server = createServer((s) => sockets.push(s)); // accepts, never answers
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  t.after(() => {
+    sockets.forEach((s) => s.destroy());
+    server.close();
+  });
+  const { path, git } = repo();
+  git("remote", "add", "origin", `http://127.0.0.1:${server.address().port}/x`);
+  await assert.rejects(runnerGit(["fetch", "origin"], path), /too slow/i);
 });

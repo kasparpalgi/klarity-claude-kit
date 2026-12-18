@@ -355,7 +355,8 @@ inherits stdin, so it only works when you attach a terminal yourself. Prefer
 
 ## How it works
 
-Each tick (one per `pollSeconds`), for each configured repo:
+Each tick (one per `pollSeconds`, or at once when the Kanban says a card was queued, see
+_A queued card starts at once_), for each configured repo:
 
 1. **Preflight** — classify any dirt, return to the base branch, `git fetch` and
    `git pull --ff-only`. Anything unresolvable skips the repo with one notification
@@ -429,6 +430,15 @@ moves to Review, closeLoop posts them to the Kanban app's `/api/runner/upload`
 (`appUrl`, default `https://www.todzz.eu`, authenticated with `apiToken`), which stores
 them like any card upload — the owner's R2 bucket, else the app's — and lists them on
 the card. A task with no screenshots closes exactly as before.
+
+**A queued card starts at once.** The daemon holds one WebSocket to the Kanban
+(`GET <appUrl>/api/runner/live` with `apiToken`, `src/live.js`). Moving a card to the agent
+list makes the Kanban push its `-TODO.md` and then send `runners <owner/repo>` to every
+runner: the wait between ticks ends, and that repo goes before the rest of the round
+(svelte-todo-kanban#282). A task that queues while this runner works on another one is first
+in line when that run ends. The poll is the safety net: without the socket (Node older than
+22, no `apiToken`, the Kanban down) the log says `live: … polling only`, and a card waits for
+the next tick as before. A task file pushed by hand, with no card move, also waits for it.
 
 **One task per tick.** The loop returns after the first task it runs, so repos queue
 naturally.
@@ -937,6 +947,7 @@ bootstrap`, so after changing it run `bootout` + `bootstrap`; a systemd runner r
 | File                  | Role                                                                                                      |
 | --------------------- | --------------------------------------------------------------------------------------------------------- |
 | `src/run.js`          | tick loop, one task per tick, `--check`                                                                   |
+| `src/live.js`         | the socket to the Kanban: a queued card ends the wait between ticks                                       |
 | `src/repo.js`         | git preflight: dirt classification, branch, fetch/pull                                                    |
 | `src/queue.js`        | task folder → pending list, attempt-limited pick                                                          |
 | `src/unstick.js`      | the fixer task filed for a task that ran twice without finishing                                          |

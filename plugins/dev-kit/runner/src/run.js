@@ -95,6 +95,7 @@ import { todoPrompt } from "./retry.js";
 import { costIn, openStatus, sayWalled, waitNote } from "./status.js";
 import * as state from "./state.js";
 import { fileUnstick, fixerOf } from "./unstick.js";
+import { startLive } from "./live.js";
 
 let cfg = loadConfig();
 const interactive = process.argv.includes("--interactive");
@@ -1272,6 +1273,8 @@ async function tick() {
   }
 }
 
+let live = null; // the daemon's only: `--once` and `--check` open no socket
+
 async function tickRepos() {
   await sweepBoards();
   const cooldown = state.cooldownUntil();
@@ -1286,6 +1289,10 @@ async function tickRepos() {
   const lastIdx = last ? entries.findIndex(([n]) => n === last) : -1;
   const start = (lastIdx + 1) % entries.length;
   for (let i = 0; i < entries.length; i++) {
+    // A repo the Kanban just queued a card in goes before the rest of the round (live.js).
+    let hot;
+    while ((hot = live?.next(Object.keys(cfg.repos))))
+      if (await runRepo(hot, cfg.repos[hot])) return;
     const [name, repoPath] = entries[(start + i) % entries.length];
     if (await runRepo(name, repoPath)) {
       state.setLastRepo(name);
@@ -1388,6 +1395,7 @@ if (process.argv.includes("--check")) {
   );
   log(notifyLine);
   log(kanbanLine(cfg.kanban));
+  live = startLive({ kanban: () => cfg.kanban, log });
   for (;;) {
     try {
       const next = loadConfig();
@@ -1401,6 +1409,6 @@ if (process.argv.includes("--check")) {
     }
     await updateSelf();
     await tick().catch((err) => log("tick failed:", err.message));
-    await new Promise((r) => setTimeout(r, cfg.pollSeconds * 1000));
+    await live.sleep(cfg.pollSeconds * 1000);
   }
 }

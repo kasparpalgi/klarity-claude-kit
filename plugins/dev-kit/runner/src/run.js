@@ -14,7 +14,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { homedir, userInfo } from "node:os";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { classify, explicitTier } from "./classify.js";
 import { lastApiError, loginLost, usageLimitHit } from "./usage.js";
@@ -58,8 +58,16 @@ import { claim, claimsAuto, unclaim } from "./claim.js";
 import { handOver } from "./handover.js";
 import { headroom, leaveAuto, roomLine } from "./headroom.js";
 import { issueOf } from "./issue.js";
+import {
+  checkLogin,
+  loginLine,
+  lostWhy,
+  pingLost,
+  readLogin,
+} from "./login.js";
 import { cardIdOf, closeLoop, reconcileCards, titleOf } from "./kanban.js";
 import { warnStranded } from "./stranded.js";
+import { sayNoneFree } from "./noneFree.js";
 import { carryScreenshots } from "./screenshots.js";
 import {
   fileReview,
@@ -522,34 +530,47 @@ async function runRepo(repoName, repoPath) {
   const me = myName(cfg);
   if (walled) {
     if (!me) return false;
+    const isMine = machineFilter(cfg);
+    const until = stamp(walled);
+    const why = state.cooldownWhy();
     // Without handOver this machine keeps its tasks: their cards say it waits (#26).
-    if (!cfg.handOver) {
-      const isMine = machineFilter(cfg);
+    if (!cfg.handOver)
       await sayWalled(cfg.kanban, {
         repoName,
         tasks: pending.filter((t) => t.machine && isMine(t.machine)),
         machine: me,
-        until: stamp(walled),
-        why: state.cooldownWhy(),
+        until,
+        why,
         log,
       });
-      return false;
-    }
-    // Nothing runs here until the reset: this machine's tasks go to a free one (#12).
+    // Nothing runs here until the reset: this machine's tasks go to a free one (#12),
+    // the Auto ones it started even without handOver (#57).
     const line = await handOver({
       kanban: cfg.kanban,
       repoPath,
       dir,
       pending,
-      isMine: machineFilter(cfg),
+      isMine: cfg.handOver ? isMine : () => false,
       me,
-      until: stamp(walled),
+      until,
+      why,
       live: (pane) => (cfg.useHerdr ? paneLive(pane) : false),
     }).catch((err) => log(`  ${repoName} hand-over: ${err.message}`));
     if (line) {
       log(`  ${repoName} ↪ ${line}`);
       await notify("Runner ↪ handed over", `${repoName}\n\n${line}`);
     }
+    // An Auto card every runner is stopped for says why, on the card (#57).
+    if (claimsAuto(cfg.kanban, me, cfg.auto))
+      await sayNoneFree(cfg.kanban, {
+        repoName,
+        repoPath,
+        dir,
+        tasks: pending.filter((t) => !t.machine && !t.after.length),
+        machine: me,
+        note: waitNote(why, until),
+        log,
+      });
     return false;
   }
   // Another machine's tasks stay in the list (they are still pending, and their
@@ -761,10 +782,7 @@ async function runRepo(repoName, repoPath) {
       : (usageLimitHit(ending) ?? loginLost(ending));
   if (limit) {
     const login = limit.scope === "login";
-    const what = login
-      ? // Name the account: a /login in another shell or user never reaches us (#29).
-        `Claude login expired on ${myName(cfg) ?? "this machine"} as ${userInfo().username}, run /login there`
-      : "usage limit";
+    const what = login ? lostWhy(myName(cfg)) : "usage limit";
     const fresh = state.setCooldown(limit.untilMs, what);
     // Claude Code resumes a walled session by itself at the reset ("continuing
     // automatically at 6:40pm"), and its pane reads idle until then. The hand-over
@@ -778,10 +796,11 @@ async function runRepo(repoName, repoPath) {
     state.addTry(repoName, taskStem, mtime, -1);
     const until = stamp(limit.untilMs);
     log(`⏳ ${filename} — ${what} at ${tier.label}, waiting until ${until}`);
-    if (fresh)
+    if (login) await pingLost(myName(cfg));
+    else if (fresh)
       await notify(
-        login ? "Runner 🔑 logged out" : "Runner ⏳ usage limit",
-        `${repoName} ${filename}\n\n${login ? "Run `claude` then /login on that machine, as that user. " : ""}Waiting until ${until}`,
+        "Runner ⏳ usage limit",
+        `${repoName} ${filename}\n\nWaiting until ${until}`,
       );
     waitingOnLimit = true;
     await say("waiting", { note: waitNote(what, until) });
@@ -1277,6 +1296,8 @@ let live = null; // the daemon's only: `--once` and `--check` open no socket
 
 async function tickRepos() {
   await sweepBoards();
+  // Before anything is claimed: a logged-out runner only holds cards it cannot run (#57).
+  await checkLogin(myName(cfg), { log, stamp });
   const cooldown = state.cooldownUntil();
   if (cooldown) {
     log(`⏳ waiting out ${state.cooldownWhy()} until ${stamp(cooldown)}`);
@@ -1311,6 +1332,7 @@ async function check() {
   log(kanbanLine(cfg.kanban));
   if (cfg.cloud) log("cloud: sends `> Machine: cloud` tasks to cloud sessions");
   log(roomLine(await headroom(), stamp));
+  log(loginLine(await readLogin(), stamp));
   const isMine = machineFilter(cfg);
   const cooldown = state.cooldownUntil();
   if (cooldown)

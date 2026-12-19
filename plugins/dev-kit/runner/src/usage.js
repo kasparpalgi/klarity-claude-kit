@@ -131,7 +131,7 @@ export function lastApiError(file) {
 
 const LOGGED_OUT =
   /please run \/login|not logged in|login reached its time limit|oauth token has expired|invalid api key/i;
-const LOGIN_RECHECK_MS = 30 * 60_000;
+export const LOGIN_RECHECK_MS = 30 * 60_000;
 
 /**
  * `{ untilMs, scope: "login" }` when the session died because this machine's Claude

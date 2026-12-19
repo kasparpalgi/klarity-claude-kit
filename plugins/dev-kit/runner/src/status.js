@@ -27,7 +27,7 @@ const KINDS = {
   finished: "■ Finished",
 };
 
-const hhmm = (ms) =>
+export const hhmm = (ms) =>
   new Date(ms).toLocaleTimeString("en-GB", {
     hour: "2-digit",
     minute: "2-digit",
@@ -148,9 +148,9 @@ export async function openStatus(
   return say;
 }
 
-/** A wall lifts by itself; a lost login only gets retried, it is back once someone logs in. */
+/** A wall lifts by itself at `until`; a lost login when someone logs in (login.js). */
 export const waitNote = (why, until) =>
-  `${why}, ${why === "usage limit" ? "back" : "retry"} ${until}`;
+  why === "usage limit" ? `${why}, back ${until}` : why;
 
 /**
  * A walled runner without `handOver` keeps its tasks until the reset, and their cards
@@ -163,8 +163,9 @@ export async function sayWalled(
   kanban,
   { repoName, tasks, machine, until, why = "usage limit", log },
 ) {
+  const note = waitNote(why, until);
   for (const t of tasks) {
-    const key = `${repoName}#${t.stem}#${until}`;
+    const key = `${repoName}#${t.stem}#${note}`;
     const todoId = cardIdOf(readFileSync(t.path, "utf8"));
     if (told.has(key) || !todoId) continue;
     told.add(key);
@@ -174,7 +175,7 @@ export async function sayWalled(
       machine,
       log,
       first: "waiting",
-      note: waitNote(why, until),
+      note,
     });
   }
 }

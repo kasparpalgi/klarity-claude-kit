@@ -77,7 +77,7 @@ export async function headroom(now = Date.now(), exec = run) {
 export const deferMs = (used) => Math.max(0, used - 0.5) * 600_000;
 
 /** When `task` entered the queue: its file's last commit, the same on every runner. */
-async function queuedAt(repoPath, rel, mtime) {
+export async function queuedAt(repoPath, rel, mtime) {
   const r = await git(["log", "-1", "--format=%ct", "--", rel], repoPath).catch(
     () => ({ stdout: "" }),
   );

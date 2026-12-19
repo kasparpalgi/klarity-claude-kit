@@ -229,6 +229,6 @@ test("a card waiting on a lost login says to log in, not that it is back at a re
   });
   assert.match(
     comments[0].content,
-    /· Claude login expired on windows, run \/login there, retry 15:06$/,
+    /· Claude login expired on windows, run \/login there$/,
   );
 });

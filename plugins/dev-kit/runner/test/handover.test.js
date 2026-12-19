@@ -154,6 +154,28 @@ test("a task whose pane still works is not handed over", async () => {
   assert.equal(board.get(card(101)), "mac");
 });
 
+test("without handOver only a started Auto task goes back, and a lost login is called that (#57)", async () => {
+  const { clone, board, git } = setup();
+  const why = "Claude login expired on mac as k, run /login there";
+  const line = await handOver({
+    kanban: KANBAN,
+    repoPath: clone,
+    dir: DIR,
+    pending: listPending(clone, DIR),
+    isMine: () => false,
+    me: "mac",
+    until: "23:31",
+    why,
+    live: async () => false,
+  });
+  assert.equal(line, `handed 104 to any free runner — ${why}`);
+  assert.deepEqual(
+    [101, 104, 106].map((n) => board.get(card(n))),
+    ["mac", null, "mac"],
+  );
+  assert.equal(git(clone, "log", "-1", "--format=%s"), "tasks", "no commit");
+});
+
 test("withoutMachine drops only the Machine line; reasoned spots a bracketed note", () => {
   assert.equal(
     withoutMachine("> Run with: Opus 5 / high\n> Machine: mac\n\n# T\n"),

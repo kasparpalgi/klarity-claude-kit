@@ -16,8 +16,10 @@ import { fileURLToPath } from "node:url";
 const RUN = fileURLToPath(new URL("../src/run.js", import.meta.url));
 
 // A finished /todo session: rename the task the prompt names, then commit.
+// `auth status` answers from a file, so a test can log the machine in and out.
 const FAKE_CLAUDE = `#!/bin/sh
 set -e
+[ "$1" = "auth" ] && { cat "$HOME/login.json"; exit 0; }
 [ "$1" = "-p" ] || exit 2
 n=\${2#/todo }
 f=$(ls doc/todo/"$n"-*-TODO.md)
@@ -25,7 +27,8 @@ git mv "$f" "\${f%-TODO.md}-DONE.md"
 git commit -qm "docs(todo): finish $n"
 `;
 
-test("run.js --once runs a -TODO task and lands it -DONE on origin", () => {
+/** A repo with one queued task, and `once()`: one tick's output, `tasks()`: origin's queue. */
+function setup() {
   const root = mkdtempSync(join(tmpdir(), "smoke-"));
   // A temp HOME also keeps the machine's global git config (hooks, signing) out.
   const env = {
@@ -70,24 +73,49 @@ test("run.js --once runs a -TODO task and lands it -DONE on origin", () => {
     }),
   );
 
-  const r = spawnSync(process.execPath, [RUN, "--once"], {
-    cwd: root,
-    env,
-    encoding: "utf8",
-    timeout: 10_000,
-  });
-  const out = `${r.stdout}${r.stderr}`;
-  assert.equal(r.status, 0, out);
+  const login = (status) =>
+    writeFileSync(join(root, "login.json"), JSON.stringify(status));
+  const once = () => {
+    const r = spawnSync(process.execPath, [RUN, "--once"], {
+      cwd: root,
+      env,
+      encoding: "utf8",
+      timeout: 10_000,
+    });
+    const out = `${r.stdout}${r.stderr}`;
+    assert.equal(r.status, 0, out);
+    return out;
+  };
   // The runner also commits a doc/todo/.gitignore for the run's .log.
-  const tasks = git(
-    root,
-    "--git-dir=origin.git",
-    "ls-tree",
-    "--name-only",
-    "main",
-    "doc/todo/",
-  )
-    .split("\n")
-    .filter((f) => f.endsWith(".md"));
-  assert.deepEqual(tasks, ["doc/todo/001-x-DONE.md"], out);
+  const tasks = () =>
+    git(
+      root,
+      "--git-dir=origin.git",
+      "ls-tree",
+      "--name-only",
+      "main",
+      "doc/todo/",
+    )
+      .split("\n")
+      .filter((f) => f.endsWith(".md"));
+  return { login, once, tasks };
+}
+
+test("run.js --once runs a -TODO task and lands it -DONE on origin", () => {
+  const { once, tasks } = setup(); // no login.json: a CLI that cannot say
+  const out = once();
+  assert.deepEqual(tasks(), ["doc/todo/001-x-DONE.md"], out);
+});
+
+test("logged out it starts nothing; the first tick after the /login runs the task (#57)", () => {
+  const { login, once, tasks } = setup();
+  login({ loggedIn: false, loginExpiresAt: null });
+  const out = once();
+  assert.match(out, /waiting out Claude login expired on this machine/);
+  assert.doesNotMatch(out, /▶/);
+  assert.deepEqual(tasks(), ["doc/todo/001-x-TODO.md"]);
+  login({ loggedIn: true, loginExpiresAt: null });
+  const back = once();
+  assert.match(back, /logged in again, taking tasks/);
+  assert.deepEqual(tasks(), ["doc/todo/001-x-DONE.md"], back);
 });

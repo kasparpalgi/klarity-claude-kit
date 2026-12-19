@@ -118,7 +118,7 @@ self-healed or announced exactly once, on the edge.
 | The clone on a task branch with unpushed commits                                               | Pushes the branch, returns to the base branch, sends **↗ task on a branch**. Nothing is lost and the queue keeps moving; you merge when ready                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | The clone on a task branch already merged                                                      | Silently returns to the base branch                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Detached HEAD, unreachable origin, diverged base                                               | Skips with **⛔ blocked** naming which one                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| A connection to origin that goes silent mid-fetch                                              | Git fails it after a minute with no data (an ssh fetch after 10 minutes), so it counts as an unreachable origin and the tick moves on. Before, one dead fetch on the Mac stopped every repo behind it (#56) |
+| A connection to origin that goes silent mid-fetch                                              | Git fails it after a minute with no data (an ssh fetch after 10 minutes), so it counts as an unreachable origin and the tick moves on. Before, one dead fetch on the Mac stopped every repo behind it (#56)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | A run that ends **clean** but never renamed the file                                           | Finishes the bookkeeping the agent skipped — renames to `-DONE`, notes it, commits, pushes, moves the card — and reports **✔**. A clean tree means nothing was left half-done, so this is the common "already complete / nothing to do" ending, not a failure                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | A run that ends clean on a name the runner does not know (`066-emails.md`, `076-x-PARTIAL.md`) | Renames it `-BLOCKED` and commits, so the card leaves TODO for a person to look at. Neither queued nor finished, such a file held its card in TODO for good, looking like a task nobody picked up (#39)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | A run that ends with its tree **dirty**                                                        | **⚠ did not finish**: parks the uncommitted work in a stash (recoverable with `git stash pop` from the clone — stashes are shared with the worktree) and names what was left. Exit 0 only means the agent stopped talking, so this is checked, never assumed. The dirt was in the task's worktree, never the clone, so the next task starts regardless                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -838,19 +838,29 @@ started with almost no budget left doesn't count toward the 3-strikes skip. The 
 and the `Runner ⏳ usage limit` notification show that moment in the machine's local time,
 with its zone (`08/11/2026, 00:11 EET`).
 
-An expired Claude login (`Login reached its time limit · Please run /login`, `Not logged
-in`) is handled the same way: it is the machine's state, not the task's (#27). The attempt
-is given back, the runner pauses for 30 minutes (handing over or waiting like a wall), and
-`Runner 🔑 logged out` asks for `claude` → `/login` on that machine. Before this, karel's expired
-login failed job 013 three times in seconds, parked it as stuck and filed an unstick task that
-failed the same way. The pause remembers which one it is (`state.json` `cooldownWhy`), so
-the tick log, `--check` and every waiting card say `Claude login expired on windows as win, run
-/login there, retry 15:06` rather than `usage limit, back …`. A login does not come back by itself:
-the runner retries every 30 minutes until someone logs in on that machine (#28), as the user
-the runner runs as. The phone hears it once: the same wait set again within the hour (each
-30-minute retry, or a wall still up after its reset) updates the cards but sends no new
-`🔑 logged out` / `⏳ usage limit` (#42). A `/login` in Windows itself, or as another WSL user, writes another
-`~/.claude/.credentials.json` and the runner keeps waiting (#29).
+**A lost Claude login stops the machine, and only a person can bring it back.** A login ends on
+a fixed date, whatever it is used for, and `/login` needs a browser. Every tick asks
+`claude auth status` (`src/login.js`, 0.1 s, no tokens, #57):
+
+- **Before it ends** the phone gets `Runner 🔑 login ends soon` each morning, from six days before
+  the date `--check` shows as `login: ends by …`. The CLI names the latest date, and the login
+  may end up to three days sooner.
+- **Logged out**, the runner claims nothing and waits like at a wall, hand-over included. The
+  phone gets `Runner 🔑 logged out` at once and then every morning until it is fixed. Before
+  this it tried a real session every 30 minutes: windows, logged out since 26/11, claimed
+  tektok-app's 601 722 times and kept its card from every working runner for 16 days, on one
+  phone note.
+- **After the `/login`** it takes tasks again on its next tick, within a minute or so.
+
+Run `claude` → `/login` on that machine as the user the runner runs as: a `/login` in Windows
+itself, or as another WSL user, writes another `~/.claude/.credentials.json` and the runner keeps
+waiting (#29). A `logged out` answer stops a machine only when `/usage` gives no report either. A
+CLI that has no `auth status` finds out from a session, as before: `Login reached its time limit ·
+Please run /login` or `Not logged in` gives the attempt back and pauses the runner for 30 minutes
+(#27). The pause remembers which one it is (`state.json` `cooldownWhy`), so the tick log, `--check`
+and every waiting card say `Claude login expired on windows as win, run /login there` rather than
+`usage limit, back …` (#28). A usage limit still up after its reset sends no second
+`⏳ usage limit` within the hour (#42).
 
 The pane is not the only place the wall shows. Claude Code also writes it into the session
 transcript, as the API error the session ended on (`src/usage.js` `lastApiError`), and the
@@ -868,8 +878,9 @@ reset, or on a free runner through the hand-over.
 
 **The wall is one machine's, so its queue moves on** (klarity-claude-kit#12). Each machine
 bills its own account, if it has one of its own: while the Mac waits out its reset, dell is
-free. karel and windows share one account, with one reset, so handing work between them gains
-nothing. With
+free. karel, dell, mate and windows share one account, with one reset, so handing work between
+them gains nothing: at its limit only the Mac is left, and with the Mac logged out every Auto card
+waits (#57). With
 `"handOver": true`, every tick of the wait still preflights each repo, but only to give this
 machine's waiting tasks back to Auto (`src/handover.js`): the card's machine is cleared, and a
 bare `> Machine: mac` line goes from the file in one pushed
@@ -881,6 +892,15 @@ first free runner claims each one as usual, and the phone gets `Runner ↪ hande
   work resumes here after the reset. Other uncommitted work is parked in a stash first, as at
   any other ending;
 - an Auto task it never started.
+
+Without `handOver` the Auto tasks this machine started still go back (#57): nobody pinned those.
+
+**An Auto card that no runner can take says why** (`src/noneFree.js`, #57). Once it has been queued
+for ten minutes, each stopped runner adds its reason to one status line on the card, and
+replaces only its own part: `⏳ Waiting on a free runner since 16:20 · dell: usage limit, back
+19/12/2026, 19:21 EET · mac: Claude login expired on mac as klarity, run /login there`. The next run
+takes that line over as `▶ Running`. A card that runs, asks or failed somewhere keeps its line. A
+runner with `"auto": false` adds nothing, since the card was never its to take.
 
 A runner that lost a claim asks the card again after ten minutes, so an Auto task it gave back
 moves too. Leave `handOver` off where the board pins someone's cards to that one machine
@@ -935,6 +955,7 @@ bootstrap`, so after changing it run `bootout` + `bootstrap`; a systemd runner r
 | `Runner ⇄ PR` / `Runner ✘ → draft PR`                                             | a pull-request repo's session ended on its PR — opened by the agent, or as a draft by the runner (after a failure, with what the session left)                                                 |
 | `Runner ✘ branch did not ship` / `Runner ✘ did not land` / `Runner ✘ no worktree` | a task branch would not push, a push-to-main run's commits would not rebase or push onto the base branch, or its worktree would not open; the work stays in the worktree                       |
 | `Runner ↪ handed over`                                                            | this machine is at its usage wall, so the listed tasks went back to Auto for another runner                                                                                                    |
+| `Runner 🔑 logged out` / `Runner 🔑 login ends soon`                              | this machine's Claude login is gone, or ends within days: run `claude` → `/login` there. Each morning until done                                                                               |
 | `Runner ⚠ did not finish`                                                         | the agent stopped without renaming the file or committing                                                                                                                                      |
 | `Runner ⏭ stuck task`                                                             | two runs, no `-DONE` rename; the task is skipped and an `unstick` fixer task is filed                                                                                                          |
 | `Runner ＋ new repo`                                                              | a newly connected board was cloned, scaffolded and is now watched                                                                                                                              |
@@ -944,44 +965,46 @@ bootstrap`, so after changing it run `bootout` + `bootstrap`; a systemd runner r
 
 ## Files
 
-| File                  | Role                                                                                                      |
-| --------------------- | --------------------------------------------------------------------------------------------------------- |
-| `src/run.js`          | tick loop, one task per tick, `--check`                                                                   |
-| `src/live.js`         | the socket to the Kanban: a queued card ends the wait between ticks                                       |
-| `src/repo.js`         | git preflight: dirt classification, branch, fetch/pull                                                    |
-| `src/queue.js`        | task folder → pending list, attempt-limited pick                                                          |
-| `src/unstick.js`      | the fixer task filed for a task that ran twice without finishing                                          |
-| `src/state.js`        | `~/.kanban-runner/state.json`: blocked reasons, attempt counts, how the last attempt ended                |
-| `src/retry.js`        | the `/todo` prompt: bare on attempt 1, plus the last ending on a retry                                    |
-| `src/herdr.js`        | run Claude in a herdr pane, wait out blocks                                                               |
-| `src/classify.js`     | model + effort tier for a task file                                                                       |
-| `src/pricing.js`      | LiteLLM price list → `claude_model_pricing` rows                                                          |
-| `src/sessionUsage.js` | read a run's transcript → one `claude_usage` row                                                          |
-| `src/sessionLink.js`  | the run's claude.ai/code link, read from its transcript → the status line                                 |
-| `src/status.js`       | the run's one live status comment on its card, edited as it goes                                          |
-| `src/selfUpdate.js`   | fast-forward the runner's own checkout so both machines run the same code                                 |
-| `src/secrets.js`      | gitignored secrets → the peers, on the sweep's clock; `npm run sync-secrets` by hand                      |
-| `src/secretKeys.js`   | `.env*` key names (never values), so the sync holds back a file that would lose a peer's key              |
-| `src/savedSecrets.js` | an offboarded clone's secrets, kept until its board is restored                                           |
-| `src/peers.js`        | logs and pings when a peer stops answering the secrets sweep, and when it is back                         |
-| `src/onboard.js`      | connected boards → clones, `config.json` entries, the peer machine. The daemon calls it on a timer        |
-| `src/offboard.js`     | archived or deleted boards → `config.json` entry and clone removed, secrets kept for a restore            |
-| `src/waiting.js`      | tasks on origin that a blocked clone cannot see yet, so the human hears about each one                    |
-| `src/scaffold.js`     | one clone → plugin enabled, task folder, CLAUDE.md, dependencies                                          |
-| `src/trust.js`        | pre-answer Claude's folder-trust dialog in `~/.claude.json`                                               |
-| `src/hosted.js`       | a Gitea board: its issues and task files, written by the runner because the Kanban cannot reach the host  |
-| `src/followup.js`     | new follow-up file → GitHub issue → Backlog card, file renamed to the issue number                        |
-| `src/screenshots.js`  | a UI task's screenshots → attachments on its card                                                         |
-| `src/claim.js`        | claim an Auto (unaddressed) task on its Kanban card before running it                                     |
-| `src/handover.js`     | at the usage wall, this machine's waiting tasks back to Auto for a free runner                            |
-| `src/headroom.js`     | this machine's plan from `claude -p /usage`: the wall before a run, a fuller plan leaves Auto tasks first |
-| `src/worktree.js`     | a task's own branch and worktree, removing it again; for pull-request repos, shipping it as a PR          |
-| `src/land.js`         | push-to-main repos: land a run's commits on the base branch from its worktree, catch the clone up         |
-| `src/sweep.js`        | worktrees and branches a run left behind, put away once their task is over                                |
-| `src/pr.js`           | pull-request repos: what is in flight, finishing merged tasks, the review / stuck-merge sweep, `> After:` |
-| `src/rework.js`       | pull-request repos: a person's review comes back as a `reworkPr<N>` task                                  |
-| `src/stranded.js`     | cards in the agent list whose `-TODO` file never reached the repo → one phone note each                   |
-| `src/notify.js`       | ntfy.sh                                                                                                   |
+| File                  | Role                                                                                                        |
+| --------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `src/run.js`          | tick loop, one task per tick, `--check`                                                                     |
+| `src/live.js`         | the socket to the Kanban: a queued card ends the wait between ticks                                         |
+| `src/repo.js`         | git preflight: dirt classification, branch, fetch/pull                                                      |
+| `src/queue.js`        | task folder → pending list, attempt-limited pick                                                            |
+| `src/unstick.js`      | the fixer task filed for a task that ran twice without finishing                                            |
+| `src/state.js`        | `~/.kanban-runner/state.json`: blocked reasons, attempt counts, how the last attempt ended                  |
+| `src/retry.js`        | the `/todo` prompt: bare on attempt 1, plus the last ending on a retry                                      |
+| `src/herdr.js`        | run Claude in a herdr pane, wait out blocks                                                                 |
+| `src/classify.js`     | model + effort tier for a task file                                                                         |
+| `src/pricing.js`      | LiteLLM price list → `claude_model_pricing` rows                                                            |
+| `src/sessionUsage.js` | read a run's transcript → one `claude_usage` row                                                            |
+| `src/sessionLink.js`  | the run's claude.ai/code link, read from its transcript → the status line                                   |
+| `src/status.js`       | the run's one live status comment on its card, edited as it goes                                            |
+| `src/selfUpdate.js`   | fast-forward the runner's own checkout so both machines run the same code                                   |
+| `src/secrets.js`      | gitignored secrets → the peers, on the sweep's clock; `npm run sync-secrets` by hand                        |
+| `src/secretKeys.js`   | `.env*` key names (never values), so the sync holds back a file that would lose a peer's key                |
+| `src/savedSecrets.js` | an offboarded clone's secrets, kept until its board is restored                                             |
+| `src/peers.js`        | logs and pings when a peer stops answering the secrets sweep, and when it is back                           |
+| `src/onboard.js`      | connected boards → clones, `config.json` entries, the peer machine. The daemon calls it on a timer          |
+| `src/offboard.js`     | archived or deleted boards → `config.json` entry and clone removed, secrets kept for a restore              |
+| `src/waiting.js`      | tasks on origin that a blocked clone cannot see yet, so the human hears about each one                      |
+| `src/scaffold.js`     | one clone → plugin enabled, task folder, CLAUDE.md, dependencies                                            |
+| `src/trust.js`        | pre-answer Claude's folder-trust dialog in `~/.claude.json`                                                 |
+| `src/hosted.js`       | a Gitea board: its issues and task files, written by the runner because the Kanban cannot reach the host    |
+| `src/followup.js`     | new follow-up file → GitHub issue → Backlog card, file renamed to the issue number                          |
+| `src/screenshots.js`  | a UI task's screenshots → attachments on its card                                                           |
+| `src/claim.js`        | claim an Auto (unaddressed) task on its Kanban card before running it                                       |
+| `src/handover.js`     | at the usage wall, this machine's waiting tasks back to Auto for a free runner                              |
+| `src/headroom.js`     | this machine's plan from `claude -p /usage`: the wall before a run, a fuller plan leaves Auto tasks first   |
+| `src/login.js`        | this machine's Claude login from `claude auth status`: no claims while logged out, a warning before it ends |
+| `src/noneFree.js`     | why no runner can take an Auto card, one line on the card that each stopped runner adds to                  |
+| `src/worktree.js`     | a task's own branch and worktree, removing it again; for pull-request repos, shipping it as a PR            |
+| `src/land.js`         | push-to-main repos: land a run's commits on the base branch from its worktree, catch the clone up           |
+| `src/sweep.js`        | worktrees and branches a run left behind, put away once their task is over                                  |
+| `src/pr.js`           | pull-request repos: what is in flight, finishing merged tasks, the review / stuck-merge sweep, `> After:`   |
+| `src/rework.js`       | pull-request repos: a person's review comes back as a `reworkPr<N>` task                                    |
+| `src/stranded.js`     | cards in the agent list whose `-TODO` file never reached the repo → one phone note each                     |
+| `src/notify.js`       | ntfy.sh                                                                                                     |
 
 ## Notes
 

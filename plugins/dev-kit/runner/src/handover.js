@@ -15,7 +15,8 @@
  * An Auto task counts only once this runner has started it: a claim is made to run.
  *
  * Opt-in per runner (`handOver` in config.json): the board pins some people's cards
- * to their own machine, and those must wait for it.
+ * to their own machine, and those must wait for it. Without it only the Auto tasks it
+ * started go back: nobody pinned those, and a logged-out windows held one for 16 days (#57).
  */
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -40,6 +41,7 @@ export async function handOver({
   isMine,
   me,
   until,
+  why = "usage limit",
   live,
 }) {
   const board = hasKanban(kanban);
@@ -68,9 +70,10 @@ export async function handOver({
   }
   if (!given.length) return null;
   const list = given.join(", ");
-  const why = `${me} is at its usage limit until ${until}`;
-  const message = `chore(todo): hand ${list} to any runner — ${why}`;
+  const reason =
+    why === "usage limit" ? `${me} is at its usage limit until ${until}` : why;
+  const message = `chore(todo): hand ${list} to any runner — ${reason}`;
   if (files.length && !(await pushFiles(repoPath, files, message)))
     throw new Error(`could not push the hand-over of ${list}`);
-  return `handed ${list} to any free runner — ${why}`;
+  return `handed ${list} to any free runner — ${reason}`;
 }

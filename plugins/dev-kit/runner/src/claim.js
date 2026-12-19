@@ -36,6 +36,13 @@ import { baseBranch, git } from "./repo.js";
 export const cardAt = async (kanban, path) =>
   (await cardsAt(kanban, path))[0]?.id ?? null;
 
+/**
+ * The card of a task file: the one it names, else the one a runner adopted for its path.
+ * Looked up by name only, tektok-app's 601 stayed claimed by a logged-out windows (#57).
+ */
+export const cardFor = async (kanban, text, path) =>
+  cardIdOf(text) ?? (await cardAt(kanban, path));
+
 /** A TODO card for a file that has none; null when the repo has no board to put it on. */
 async function adopt(kanban, { repoName, path, text }) {
   const known = await cardAt(kanban, path);

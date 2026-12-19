@@ -42,7 +42,8 @@ The phone was told about the lost login once. Lost logins were also behind #27, 
 - **It heals itself after the `/login`**: it takes tasks on its next tick, not up to 30 minutes later.
 - **You hear about it in time**: `Runner 🔑 login ends soon` each morning from six days before a
   login's last date, and `Runner 🔑 logged out` each morning until it is fixed.
-- **Auto cards are given back** by a stopped runner even without `handOver` (windows, 601).
+- **Auto cards are given back** by a stopped runner even without `handOver` (windows, 601). 0.50.0 missed
+  601 itself: its file names no card, the runner had adopted one by path. Fixed in 0.50.1.
 - **The card says why nobody takes it**, after ten minutes in the queue: `⏳ Waiting on a free runner
   since 16:20 · dell: usage limit, back 19:21 · mac: Claude login expired on mac as klarity, run /login there`.
 - The hand-over commit no longer calls a lost login a usage limit, as it did on this very task.
@@ -61,16 +62,19 @@ and one machine at its limit. It could not help when all the machines were stopp
 
 **Files changed** — created `runner/src/login.js`, `runner/src/noneFree.js`, `runner/test/login.test.js`,
 `runner/test/noneFree.test.js`. Modified `runner/src/{run,handover,status,headroom,usage}.js`,
-`runner/test/{smoke,handover,status}.test.js`, `runner/README.md`, `runner/package.json` (0.49.0 → 0.50.0).
+`runner/test/{smoke,handover,status}.test.js`, `runner/README.md`, `runner/package.json` (0.49.0 → 0.50.1). 0.50.1 also changed `runner/src/{claim,unstick}.js`.
 
 **Verification**
 
-- `npm test`: 345/345 pass, 16 new. One runs the real `run.js` end to end: logged out it starts
+- `npm test`: 346/346 pass, 17 new. One runs the real `run.js` end to end: logged out it starts
   nothing, and on the first tick after the login it runs the task.
 - `claude plugin validate ./plugins/dev-kit`: passed.
 - `npm run check` on tservo shows its plan and when its login ends.
 - On the Mac and windows the CLI gives no `/usage` report while logged out, which is the second sign the
   runner asks for before it stops a machine.
+- Live on every runner since 16:48: 043 and 087 show `⏳ Waiting on a free runner since 16:39` with the
+  reason of dell, mac, karel and windows, and 092 shows `⏳ Waiting on mate … back 19:21`. windows gave back
+  ezyspace-landing's 030 and ezysmart-web's 220.
 - Not seen yet: a real `/login` on the Mac being noticed by its runner. Nobody has logged in there.
 
 **Deviations** — I did not address job's cards to tservo, though it had room: it bills Tambet's own

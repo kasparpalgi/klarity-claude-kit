@@ -15,8 +15,8 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { release } from "./claim.js";
-import { cardIdOf, hasKanban } from "./kanban.js";
+import { cardFor, release } from "./claim.js";
+import { hasKanban } from "./kanban.js";
 import { fileTask, nextNumber } from "./pr.js";
 
 const FIXER = /^\d+-unstick\d+-/;
@@ -62,9 +62,10 @@ the runner or the /todo skill rather than the task, say so in this file's Result
 `;
 
 /** Back on Auto, if this runner holds it: it will not run here again. */
-async function giveBack(kanban, text, me) {
-  const card = cardIdOf(text);
-  return Boolean(me && card && hasKanban(kanban)) && release(kanban, card, me);
+async function giveBack(kanban, text, path, me) {
+  if (!me || !hasKanban(kanban)) return false;
+  const card = await cardFor(kanban, text, path);
+  return Boolean(card) && release(kanban, card, me);
 }
 
 /**
@@ -92,7 +93,7 @@ export async function fileUnstick({ kanban, repoPath, dir, task, machine }) {
   }
   if (!task.machine)
     lines.push(
-      await giveBack(kanban, text, machine).then(
+      await giveBack(kanban, text, join(dir, task.name), machine).then(
         (freed) => freed && "its card is back on Auto",
         (err) => `its card stays here: ${err.message}`,
       ),

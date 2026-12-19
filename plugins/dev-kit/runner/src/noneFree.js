@@ -13,8 +13,9 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { cardFor } from "./claim.js";
 import { queuedAt } from "./headroom.js";
-import { boardOf, cardIdOf, hasKanban, runnerApi } from "./kanban.js";
+import { boardOf, hasKanban, runnerApi } from "./kanban.js";
 import { STATUS, hhmm } from "./status.js";
 
 const HEAD = "⏳ Waiting on a free runner since";
@@ -39,14 +40,17 @@ export async function sayNoneFree(
   if (!hasKanban(kanban)) return;
   for (const t of tasks) {
     const key = `${repoName}#${t.stem}#${note}`;
-    const todoId = cardIdOf(readFileSync(t.path, "utf8"));
-    if (told.has(key) || !todoId) continue;
-    const since = await queuedAt(repoPath, join(dir, t.name), t.mtime);
+    if (told.has(key)) continue;
+    const path = join(dir, t.name);
+    const since = await queuedAt(repoPath, path, t.mtime);
     if (now - since < GRACE_MS) continue;
     told.add(key);
-    await write(kanban, { repoName, todoId, machine, note, now }).catch((err) =>
-      log?.(`  status comment: ${err.message}`),
-    );
+    try {
+      const todoId = await cardFor(kanban, readFileSync(t.path, "utf8"), path);
+      if (todoId) await write(kanban, { repoName, todoId, machine, note, now });
+    } catch (err) {
+      log?.(`  status comment: ${err.message}`);
+    }
   }
 }
 

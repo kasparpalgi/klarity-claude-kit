@@ -71,6 +71,11 @@ function setup() {
   };
   const board = new Map(Object.entries(machines).map(([n, m]) => [card(n), m]));
   fakeApi({
+    // The card a runner adopted for a file that names none (claim.js).
+    cards: ({ paths }) =>
+      paths?.includes(`${DIR}/104-autoStarted-TODO.md`)
+        ? [{ id: card(104) }]
+        : [],
     releaseCard: ({ id, machine }) => {
       const held = board.get(id)?.toLowerCase() === machine.toLowerCase();
       if (held) board.set(id, null);
@@ -174,6 +179,24 @@ test("without handOver only a started Auto task goes back, and a lost login is c
     ["mac", null, "mac"],
   );
   assert.equal(git(clone, "log", "-1", "--format=%s"), "tasks", "no commit");
+});
+
+test("a task whose card was adopted by path goes back too (tektok-app 601, #57)", async () => {
+  const { clone, board, git } = setup();
+  writeFileSync(join(clone, DIR, "104-autoStarted-TODO.md"), "# no card id\n");
+  git(clone, "commit", "-qam", "a review task an agent wrote");
+  const line = await handOver({
+    kanban: KANBAN,
+    repoPath: clone,
+    dir: DIR,
+    pending: listPending(clone, DIR),
+    isMine: () => false,
+    me: "mac",
+    until: "23:31",
+    live: async () => false,
+  });
+  assert.match(line, /^handed 104 to any free runner/);
+  assert.equal(board.get(card(104)), null);
 });
 
 test("withoutMachine drops only the Machine line; reasoned spots a bracketed note", () => {

@@ -21,8 +21,8 @@
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { pushFiles, release } from "./claim.js";
-import { cardIdOf, hasKanban } from "./kanban.js";
+import { cardFor, pushFiles, release } from "./claim.js";
+import { hasKanban } from "./kanban.js";
 import { reasoned, withoutMachine } from "./machine.js";
 import { parkDirty } from "./repo.js";
 import { closeWorktree, onOrigin, worktreeOf } from "./worktree.js";
@@ -55,8 +55,8 @@ export async function handOver({
     if (!t.machine && !started) continue;
     if (await live(`task-${t.number}`)) continue;
     if (started && !(await onOrigin("HEAD", tree))) continue;
-    const card = cardIdOf(text);
-    const freed = board && card ? await release(kanban, card, me) : false;
+    const card = board && (await cardFor(kanban, text, join(dir, t.name)));
+    const freed = card ? await release(kanban, card, me) : false;
     if (!t.machine && !freed) continue;
     if (started) {
       await parkDirty(tree, `${t.stem} (handed over)`);

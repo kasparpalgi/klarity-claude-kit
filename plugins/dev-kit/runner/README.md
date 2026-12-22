@@ -759,8 +759,8 @@ Everything lives in one table, `FAMILIES` in `src/classify.js`:
 | Family   | Versions          | Latest | Default effort                |
 | -------- | ----------------- | ------ | ----------------------------- |
 | `fable`  | 5.1               | 5.1    | high                          |
-| `opus`   | 4.6, 4.8, 5, 5.5  | 5.5    | high                          |
-| `sonnet` | 4.6, 5, 5.5       | 5.5    | medium                        |
+| `opus`   | 4.6, 4.8, 5, 5.5, 5.6 | 5.6 | high                          |
+| `sonnet` | 4.6, 5, 5.5, 5.6  | 5.6    | medium                        |
 | `haiku`  | 4.5               | 4.5    | low                           |
 | `gemini` | 3.8 (Flash, free) | 3.8    | medium — only low/medium/high |
 
@@ -768,7 +768,7 @@ Add a version by putting its model id in that family's `versions`.
 
 With no `Run with:` line at all (model **Auto** on the card), one `claude -p` call picks
 a _family and effort_; the version is that family's latest. Any trouble falls back to
-`Sonnet 5.5 / medium`. Fable is never auto-chosen — it bills usage credits, so it has to
+`Sonnet 5.6 / medium`. Fable is never auto-chosen — it bills usage credits, so it has to
 be asked for by name.
 
 Who makes that call is `config.json`'s `classifier`, written like a `Run with:` line:

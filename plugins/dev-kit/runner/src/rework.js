@@ -100,7 +100,7 @@ const quote = (s) => s.trim().replace(/\s+/g, " ").slice(0, 400) || "(no text)";
 export const reworkTask = (
   pr,
   { reviews, threads, round },
-) => `> Run with: Opus 5.5 / high
+) => `> Run with: Opus 5.6 / high
 
 # Rework pull request #${pr.number} after review
 

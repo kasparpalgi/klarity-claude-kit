@@ -19,6 +19,11 @@ test("explicitTier resolves Sonnet 5.5 to its own model id", () => {
   assert.equal(t.label, "Sonnet 5.5 / medium");
 });
 
+test("explicitTier resolves Opus 5.6 and Sonnet 5.6 to their own model ids", () => {
+  assert.equal(explicitTier("Run with: Opus 5.6 / medium").model, "claude-opus-5-6");
+  assert.equal(explicitTier("Run with: Sonnet 5.6 / low").model, "claude-sonnet-5-6");
+});
+
 test("explicitTier routes Gemini 3.8 through aider", () => {
   const t = explicitTier("Run with: Gemini 3.8 / low");
   assert.equal(t.model, "gemini/gemini-3.8-flash");
@@ -32,13 +37,13 @@ test("Gemini caps effort at high", () => {
 });
 
 test("a bare tier reads like a Run with: line", () => {
-  assert.equal(parseTier("Opus / low").label, "Opus 5.5 / low");
+  assert.equal(parseTier("Opus / low").label, "Opus 5.6 / low");
   assert.equal(parseTier("Sonnet 4.6 / high").model, "claude-sonnet-4-6");
 });
 
 test("the classifier's answer sets family and effort", () => {
-  assert.equal(readAnswer("sonnet high").label, "Sonnet 5.5 / high");
-  assert.equal(readAnswer("Opus").label, "Opus 5.5 / high");
+  assert.equal(readAnswer("sonnet high").label, "Sonnet 5.6 / high");
+  assert.equal(readAnswer("Opus").label, "Opus 5.6 / high");
   assert.equal(readAnswer("no idea"), null);
 });
 
@@ -65,8 +70,8 @@ test("classify never judges with Gemini, and falls back to sonnet on error", asy
     throw new Error("down");
   };
   const t = await classify("x", "Gemini 3.8 / low", exec);
-  assert.equal(argv.at(-3), "claude-opus-5-5");
-  assert.equal(t.label, "Sonnet 5.5 / medium");
+  assert.equal(argv.at(-3), "claude-opus-5-6");
+  assert.equal(t.label, "Sonnet 5.6 / medium");
 });
 
 test("an explicit Run with: line skips the classifier", async () => {

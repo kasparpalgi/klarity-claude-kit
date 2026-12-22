@@ -238,7 +238,7 @@ export function greenSince(pr) {
 const NO_REVIEW =
   "is a draft with no review task, and a draft never merges by itself — the runner filed this one.";
 
-const reviewTask = (pr, base, why = NO_REVIEW) => `> Run with: Opus 5.5 / high
+const reviewTask = (pr, base, why = NO_REVIEW) => `> Run with: Opus 5.6 / high
 
 # Code review of pull request #${pr.number}
 

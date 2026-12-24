@@ -483,7 +483,7 @@ The daemon log is stdout/stderr from launchd, so its path is whatever
 | `machine`           | this computer's id — a string or a list of spellings it answers to. Unset means it is the only runner and takes every task                                                                                                               |
 | `codeRoot`          | where onboarding looks for clones and puts new ones (default `~/Documents/GitHub`)                                                                                                                                                       |
 | `onboardMinutes`    | how often the daemon adopts newly connected boards (default 5; `0` turns it off)                                                                                                                                                         |
-| `strandedMinutes`   | how often each repo asks the board for a card in the agent list whose `-TODO` file never reached the repo (default 15)                                                                                                                   |
+| `strandedMinutes`   | how often each repo asks the board for a card in the agent list whose `-TODO` file never reached the repo (default 15). One it finds is looked at again two minutes later and then queued                                                |
 | `codegraphMinFiles` | tracked source files from which a task's worktree gets the CodeGraph index and MCP (default 200; `0` turns it off). See _Every task in its own worktree_                                                                                 |
 | `seo`               | repos (`"owner/repo"`) that also get the claude-seo plugin — landing / marketing sites only. A board gets it too with `"seo": true` in its `github` JSON. For an already-onboarded repo, add it here and run `npm run onboard -- --all`  |
 | `auto`              | `false`: claim no Auto (unaddressed) task, run only the ones that name this machine (default true). For a runner on someone else's Claude account, such as tservo                                                                        |
@@ -756,13 +756,13 @@ independent: `Sonnet 4.6 / max` and `Opus 5 / low` are both legal.
 
 Everything lives in one table, `FAMILIES` in `src/classify.js`:
 
-| Family   | Versions          | Latest | Default effort                |
-| -------- | ----------------- | ------ | ----------------------------- |
-| `fable`  | 5.1               | 5.1    | high                          |
-| `opus`   | 4.6, 4.8, 5, 5.5, 5.6 | 5.6 | high                          |
-| `sonnet` | 4.6, 5, 5.5, 5.6  | 5.6    | medium                        |
-| `haiku`  | 4.5               | 4.5    | low                           |
-| `gemini` | 3.8 (Flash, free) | 3.8    | medium — only low/medium/high |
+| Family   | Versions              | Latest | Default effort                |
+| -------- | --------------------- | ------ | ----------------------------- |
+| `fable`  | 5.1                   | 5.1    | high                          |
+| `opus`   | 4.6, 4.8, 5, 5.5, 5.6 | 5.6    | high                          |
+| `sonnet` | 4.6, 5, 5.5, 5.6      | 5.6    | medium                        |
+| `haiku`  | 4.5                   | 4.5    | low                           |
+| `gemini` | 3.8 (Flash, free)     | 3.8    | medium — only low/medium/high |
 
 Add a version by putting its model id in that family's `versions`.
 
@@ -944,67 +944,68 @@ the app was opened. The Mac's launchd reads `NTFY_TOPIC` from the plist only at 
 bootstrap`, so after changing it run `bootout` + `bootstrap`; a systemd runner re-reads its
 `EnvironmentFile` on every restart.
 
-| Title                                                                             | Meaning                                                                                                                                                                                        |
-| --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Runner ✔` / `Runner ✘`                                                           | a task finished / exited non-zero                                                                                                                                                              |
-| `Runner ⏸ needs you`                                                              | the agent is blocked on a prompt — answer it in the relay PWA                                                                                                                                  |
-| `Runner ⛔ blocked` / `Runner ▶ unblocked`                                        | repos stopped / resumed being processable — one note per tick listing them all (`×24`), since one cause (fetch down) flips every repo at once                                                  |
-| `Runner ⛔ task waiting`                                                          | a new task for this machine landed on origin while its repo is blocked                                                                                                                         |
-| `Runner ⛔ … unreachable` / `Runner ▶ … reachable again`                          | a machine in `peers` failed two secrets sweeps in a row, so its cards wait / it answers again                                                                                                  |
-| `Runner ↗ task on a branch`                                                       | work was left on a task branch, pushed, waiting for your merge                                                                                                                                 |
-| `Runner ⇄ PR` / `Runner ✘ → draft PR`                                             | a pull-request repo's session ended on its PR — opened by the agent, or as a draft by the runner (after a failure, with what the session left)                                                 |
-| `Runner ✘ branch did not ship` / `Runner ✘ did not land` / `Runner ✘ no worktree` | a task branch would not push, a push-to-main run's commits would not rebase or push onto the base branch, or its worktree would not open; the work stays in the worktree                       |
-| `Runner ↪ handed over`                                                            | this machine is at its usage wall, so the listed tasks went back to Auto for another runner                                                                                                    |
-| `Runner 🔑 logged out` / `Runner 🔑 login ends soon`                              | this machine's Claude login is gone, or ends within days: run `claude` → `/login` there. Each morning until done                                                                               |
-| `Runner ⚠ did not finish`                                                         | the agent stopped without renaming the file or committing                                                                                                                                      |
-| `Runner ⏭ stuck task`                                                             | two runs, no `-DONE` rename; the task is skipped and an `unstick` fixer task is filed                                                                                                          |
-| `Runner ＋ new repo`                                                              | a newly connected board was cloned, scaffolded and is now watched                                                                                                                              |
-| `Runner － repo removed`                                                          | the repo's board was archived or deleted: no longer watched, clone deleted (or kept, with the reason)                                                                                          |
-| `Runner ⚠ cannot onboard`                                                         | a connected board's repo would not clone or scaffold — said once, not every sweep                                                                                                              |
-| `Runner ⚠ card not queued`                                                        | a card sits in the agent list but the repo holds only its draft — the Kanban's `-TODO` write failed or was undone — so no runner sees it. Move it out and back to queue it. Said once per card |
+| Title                                                                             | Meaning                                                                                                                                                                                                                                                                                |
+| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Runner ✔` / `Runner ✘`                                                           | a task finished / exited non-zero                                                                                                                                                                                                                                                      |
+| `Runner ⏸ needs you`                                                              | the agent is blocked on a prompt — answer it in the relay PWA                                                                                                                                                                                                                          |
+| `Runner ⛔ blocked` / `Runner ▶ unblocked`                                        | repos stopped / resumed being processable — one note per tick listing them all (`×24`), since one cause (fetch down) flips every repo at once                                                                                                                                          |
+| `Runner ⛔ task waiting`                                                          | a new task for this machine landed on origin while its repo is blocked                                                                                                                                                                                                                 |
+| `Runner ⛔ … unreachable` / `Runner ▶ … reachable again`                          | a machine in `peers` failed two secrets sweeps in a row, so its cards wait / it answers again                                                                                                                                                                                          |
+| `Runner ↗ task on a branch`                                                       | work was left on a task branch, pushed, waiting for your merge                                                                                                                                                                                                                         |
+| `Runner ⇄ PR` / `Runner ✘ → draft PR`                                             | a pull-request repo's session ended on its PR — opened by the agent, or as a draft by the runner (after a failure, with what the session left)                                                                                                                                         |
+| `Runner ✘ branch did not ship` / `Runner ✘ did not land` / `Runner ✘ no worktree` | a task branch would not push, a push-to-main run's commits would not rebase or push onto the base branch, or its worktree would not open; the work stays in the worktree                                                                                                               |
+| `Runner ↪ handed over`                                                            | this machine is at its usage wall, so the listed tasks went back to Auto for another runner                                                                                                                                                                                            |
+| `Runner 🔑 logged out` / `Runner 🔑 login ends soon`                              | this machine's Claude login is gone, or ends within days: run `claude` → `/login` there. Each morning until done                                                                                                                                                                       |
+| `Runner ⚠ did not finish`                                                         | the agent stopped without renaming the file or committing                                                                                                                                                                                                                              |
+| `Runner ⏭ stuck task`                                                             | two runs, no `-DONE` rename; the task is skipped and an `unstick` fixer task is filed                                                                                                                                                                                                  |
+| `Runner ＋ new repo`                                                              | a newly connected board was cloned, scaffolded and is now watched                                                                                                                                                                                                                      |
+| `Runner － repo removed`                                                          | the repo's board was archived or deleted: no longer watched, clone deleted (or kept, with the reason)                                                                                                                                                                                  |
+| `Runner ⚠ cannot onboard`                                                         | a connected board's repo would not clone or scaffold — said once, not every sweep                                                                                                                                                                                                      |
+| `Runner ⚠ card not queued`                                                        | a card sits in the agent list but the repo holds only its draft — the Kanban's `-TODO` write failed or was undone — and the runner could not write the file itself either (the note says why). Move it out and back to queue it. Said once per card, and that card is then left to you |
 
 ## Files
 
-| File                  | Role                                                                                                        |
-| --------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `src/run.js`          | tick loop, one task per tick, `--check`                                                                     |
-| `src/live.js`         | the socket to the Kanban: a queued card ends the wait between ticks                                         |
-| `src/repo.js`         | git preflight: dirt classification, branch, fetch/pull                                                      |
-| `src/queue.js`        | task folder → pending list, attempt-limited pick                                                            |
-| `src/unstick.js`      | the fixer task filed for a task that ran twice without finishing                                            |
-| `src/state.js`        | `~/.kanban-runner/state.json`: blocked reasons, attempt counts, how the last attempt ended                  |
-| `src/retry.js`        | the `/todo` prompt: bare on attempt 1, plus the last ending on a retry                                      |
-| `src/herdr.js`        | run Claude in a herdr pane, wait out blocks                                                                 |
-| `src/classify.js`     | model + effort tier for a task file                                                                         |
-| `src/pricing.js`      | LiteLLM price list → `claude_model_pricing` rows                                                            |
-| `src/sessionUsage.js` | read a run's transcript → one `claude_usage` row                                                            |
-| `src/sessionLink.js`  | the run's claude.ai/code link, read from its transcript → the status line                                   |
-| `src/status.js`       | the run's one live status comment on its card, edited as it goes                                            |
-| `src/selfUpdate.js`   | fast-forward the runner's own checkout so both machines run the same code                                   |
-| `src/secrets.js`      | gitignored secrets → the peers, on the sweep's clock; `npm run sync-secrets` by hand                        |
-| `src/secretKeys.js`   | `.env*` key names (never values), so the sync holds back a file that would lose a peer's key                |
-| `src/savedSecrets.js` | an offboarded clone's secrets, kept until its board is restored                                             |
-| `src/peers.js`        | logs and pings when a peer stops answering the secrets sweep, and when it is back                           |
-| `src/onboard.js`      | connected boards → clones, `config.json` entries, the peer machine. The daemon calls it on a timer          |
-| `src/offboard.js`     | archived or deleted boards → `config.json` entry and clone removed, secrets kept for a restore              |
-| `src/waiting.js`      | tasks on origin that a blocked clone cannot see yet, so the human hears about each one                      |
-| `src/scaffold.js`     | one clone → plugin enabled, task folder, CLAUDE.md, dependencies                                            |
-| `src/trust.js`        | pre-answer Claude's folder-trust dialog in `~/.claude.json`                                                 |
-| `src/hosted.js`       | a Gitea board: its issues and task files, written by the runner because the Kanban cannot reach the host    |
-| `src/followup.js`     | new follow-up file → GitHub issue → Backlog card, file renamed to the issue number                          |
-| `src/screenshots.js`  | a UI task's screenshots → attachments on its card                                                           |
-| `src/claim.js`        | claim an Auto (unaddressed) task on its Kanban card before running it                                       |
-| `src/handover.js`     | at the usage wall, this machine's waiting tasks back to Auto for a free runner                              |
-| `src/headroom.js`     | this machine's plan from `claude -p /usage`: the wall before a run, a fuller plan leaves Auto tasks first   |
-| `src/login.js`        | this machine's Claude login from `claude auth status`: no claims while logged out, a warning before it ends |
-| `src/noneFree.js`     | why no runner can take an Auto card, one line on the card that each stopped runner adds to                  |
-| `src/worktree.js`     | a task's own branch and worktree, removing it again; for pull-request repos, shipping it as a PR            |
-| `src/land.js`         | push-to-main repos: land a run's commits on the base branch from its worktree, catch the clone up           |
-| `src/sweep.js`        | worktrees and branches a run left behind, put away once their task is over                                  |
-| `src/pr.js`           | pull-request repos: what is in flight, finishing merged tasks, the review / stuck-merge sweep, `> After:`   |
-| `src/rework.js`       | pull-request repos: a person's review comes back as a `reworkPr<N>` task                                    |
-| `src/stranded.js`     | cards in the agent list whose `-TODO` file never reached the repo → one phone note each                     |
-| `src/notify.js`       | ntfy.sh                                                                                                     |
+| File                  | Role                                                                                                          |
+| --------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `src/run.js`          | tick loop, one task per tick, `--check`                                                                       |
+| `src/live.js`         | the socket to the Kanban: a queued card ends the wait between ticks                                           |
+| `src/repo.js`         | git preflight: dirt classification, branch, fetch/pull                                                        |
+| `src/queue.js`        | task folder → pending list, attempt-limited pick                                                              |
+| `src/unstick.js`      | the fixer task filed for a task that ran twice without finishing                                              |
+| `src/state.js`        | `~/.kanban-runner/state.json`: blocked reasons, attempt counts, how the last attempt ended                    |
+| `src/retry.js`        | the `/todo` prompt: bare on attempt 1, plus the last ending on a retry                                        |
+| `src/herdr.js`        | run Claude in a herdr pane, wait out blocks                                                                   |
+| `src/classify.js`     | model + effort tier for a task file                                                                           |
+| `src/pricing.js`      | LiteLLM price list → `claude_model_pricing` rows                                                              |
+| `src/sessionUsage.js` | read a run's transcript → one `claude_usage` row                                                              |
+| `src/sessionLink.js`  | the run's claude.ai/code link, read from its transcript → the status line                                     |
+| `src/status.js`       | the run's one live status comment on its card, edited as it goes                                              |
+| `src/selfUpdate.js`   | fast-forward the runner's own checkout so both machines run the same code                                     |
+| `src/secrets.js`      | gitignored secrets → the peers, on the sweep's clock; `npm run sync-secrets` by hand                          |
+| `src/secretKeys.js`   | `.env*` key names (never values), so the sync holds back a file that would lose a peer's key                  |
+| `src/savedSecrets.js` | an offboarded clone's secrets, kept until its board is restored                                               |
+| `src/peers.js`        | logs and pings when a peer stops answering the secrets sweep, and when it is back                             |
+| `src/onboard.js`      | connected boards → clones, `config.json` entries, the peer machine. The daemon calls it on a timer            |
+| `src/offboard.js`     | archived or deleted boards → `config.json` entry and clone removed, secrets kept for a restore                |
+| `src/waiting.js`      | tasks on origin that a blocked clone cannot see yet, so the human hears about each one                        |
+| `src/scaffold.js`     | one clone → plugin enabled, task folder, CLAUDE.md, dependencies                                              |
+| `src/trust.js`        | pre-answer Claude's folder-trust dialog in `~/.claude.json`                                                   |
+| `src/hosted.js`       | a Gitea board: its issues and task files, written by the runner because the Kanban cannot reach the host      |
+| `src/followup.js`     | new follow-up file → GitHub issue → Backlog card, file renamed to the issue number                            |
+| `src/screenshots.js`  | a UI task's screenshots → attachments on its card                                                             |
+| `src/claim.js`        | claim an Auto (unaddressed) task on its Kanban card before running it                                         |
+| `src/handover.js`     | at the usage wall, this machine's waiting tasks back to Auto for a free runner                                |
+| `src/headroom.js`     | this machine's plan from `claude -p /usage`: the wall before a run, a fuller plan leaves Auto tasks first     |
+| `src/login.js`        | this machine's Claude login from `claude auth status`: no claims while logged out, a warning before it ends   |
+| `src/noneFree.js`     | why no runner can take an Auto card, one line on the card that each stopped runner adds to                    |
+| `src/worktree.js`     | a task's own branch and worktree, removing it again; for pull-request repos, shipping it as a PR              |
+| `src/land.js`         | push-to-main repos: land a run's commits on the base branch from its worktree, catch the clone up             |
+| `src/sweep.js`        | worktrees and branches a run left behind, put away once their task is over                                    |
+| `src/pr.js`           | pull-request repos: what is in flight, finishing merged tasks, the review / stuck-merge sweep, `> After:`     |
+| `src/rework.js`       | pull-request repos: a person's review comes back as a `reworkPr<N>` task                                      |
+| `src/stranded.js`     | cards in the agent list whose `-TODO` file never reached the repo → queued by `requeue.js`, or one phone note |
+| `src/requeue.js`      | writes the `-TODO` file the Kanban failed to write, from the card and its draft                               |
+| `src/notify.js`       | ntfy.sh                                                                                                       |
 
 ## Notes
 

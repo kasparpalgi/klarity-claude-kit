@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fakeApi, KANBAN } from "./fakeApi.js";
-import { draftPaths, warnStranded } from "../src/stranded.js";
+import { draftPaths, healStranded } from "../src/stranded.js";
 
 const kanban = { ...KANBAN, lists: { todo: "TODO" } };
 
@@ -29,36 +29,84 @@ test("asks about drafts only, as themselves and as the -TODO they would become",
   ]);
 });
 
-test("pings once for a card left in the agent list, from its second sighting on", async () => {
-  const repoPath = repo("070-london.md", "080-later.md");
-  fakeApi({
-    cards: () => [
-      {
-        id: "a",
-        task_file_path: "doc/todo/070-london-TODO.md",
-        list: { name: "TODO" },
-      },
-      {
-        id: "b",
-        task_file_path: "doc/todo/080-later.md",
-        list: { name: "Backlog" },
-      },
-    ],
-  });
-  const pings = [];
-  const noted = new Set();
-  const deps = {
-    notify: async (title, body) => pings.push(body),
-    once: (k) => !noted.has(k) && !!noted.add(k),
-  };
-  const at = { repoName: "o/r", repoPath, dir: "doc/todo" };
+const LONDON = {
+  id: "a",
+  task_file_path: "doc/todo/070-london-TODO.md",
+  list: { name: "TODO" },
+};
+const LATER = {
+  id: "b",
+  task_file_path: "doc/todo/080-later.md",
+  list: { name: "Backlog" },
+};
 
-  assert.deepEqual(await warnStranded(kanban, at, deps), []); // maybe mid-write
-  const lines = await warnStranded(kanban, at, deps);
-  assert.equal(lines.length, 1);
-  assert.match(pings[0], /070-london-TODO\.md[\s\S]*Move it out and back/);
-  assert.deepEqual(await warnStranded(kanban, at, deps), []); // once
-  assert.equal(pings.length, 1);
+/** The runner's own deps, with `queue` faked and what it did on record. */
+function deps(queue, over = {}) {
+  const pings = [];
+  const queued = [];
+  const kept = new Set();
+  return {
+    pings,
+    queued,
+    kept,
+    notify: async (title, body) => pings.push(body),
+    once: (k) => !kept.has(k) && !!kept.add(k),
+    noted: (k) => kept.has(k),
+    queue: async (_, __, id) => (queued.push(id), queue(id)),
+    ...over,
+  };
+}
+
+test("queues a card left in the agent list on its second sighting, with no ping", async () => {
+  fakeApi({ cards: () => [LONDON, LATER] });
+  const at = {
+    repoName: "o/heal",
+    repoPath: repo("070-london.md", "080-later.md"),
+    dir: "doc/todo",
+  };
+  const d = deps(() => "doc/todo/070-london-TODO.md");
+  assert.deepEqual(await healStranded(kanban, at, d), []); // maybe mid-write
+  assert.deepEqual(d.queued, []);
+  const lines = await healStranded(kanban, at, d);
+  assert.match(lines[0], /070-london-TODO\.md queued/);
+  assert.deepEqual(d.queued, ["a"]);
+  assert.deepEqual([d.pings.length, d.kept.size], [0, 0]); // lost again later: healed again
+});
+
+test("a card it cannot queue pings once and is a person's from then on", async () => {
+  fakeApi({ cards: () => [LONDON] });
+  const at = {
+    repoName: "o/fails",
+    repoPath: repo("070-london.md"),
+    dir: "doc/todo",
+  };
+  const d = deps(() => {
+    throw new Error("push refused (protected branch)");
+  });
+  await healStranded(kanban, at, d);
+  await healStranded(kanban, at, d);
+  assert.match(
+    d.pings[0],
+    /070-london-TODO\.md[\s\S]*protected branch[\s\S]*Move it out and back/,
+  );
+  for (let i = 0; i < 3; i++)
+    assert.deepEqual(await healStranded(kanban, at, d), []);
+  assert.deepEqual([d.pings.length, d.queued.length], [1, 1]);
+});
+
+test("a sighting is looked at again after two minutes, not a whole everyMs", async () => {
+  const seen = fakeApi({ cards: () => [LONDON] });
+  const at = {
+    repoName: "o/soon",
+    repoPath: repo("070-london.md"),
+    dir: "doc/todo",
+  };
+  const d = deps(() => null, { everyMs: 15 * 60000 });
+  await healStranded(kanban, at, { ...d, now: 1000 });
+  await healStranded(kanban, at, { ...d, now: 60000 }); // too soon
+  assert.equal(seen.length, 1);
+  await healStranded(kanban, at, { ...d, now: 122000 });
+  assert.deepEqual(d.queued, ["a"]);
 });
 
 test("asks nothing when the folder has no drafts", async () => {
@@ -68,8 +116,7 @@ test("asks nothing when the folder has no drafts", async () => {
     repoPath: repo("1-a-TODO.md"),
     dir: "doc/todo",
   };
-  const deps = { notify: async () => {}, once: () => true };
-  assert.deepEqual(await warnStranded(kanban, at, deps), []);
+  assert.deepEqual(await healStranded(kanban, at, deps()), []);
   assert.equal(seen.length, 0);
 });
 
@@ -80,14 +127,14 @@ test("asks the board at most once per everyMs for each repo", async () => {
     repoPath: repo("1-a.md"),
     dir: "doc/todo",
   };
-  const deps = { notify: async () => {}, once: () => true, everyMs: 60000 };
-  await warnStranded(kanban, at, { ...deps, now: 1000 });
-  await warnStranded(kanban, at, { ...deps, now: 30000 }); // inside the minute: no call
-  await warnStranded(
+  const d = deps(() => null, { everyMs: 60000 });
+  await healStranded(kanban, at, { ...d, now: 1000 });
+  await healStranded(kanban, at, { ...d, now: 30000 }); // inside the minute: no call
+  await healStranded(
     kanban,
     { ...at, repoName: "o/other" },
-    { ...deps, now: 30000 },
+    { ...d, now: 30000 },
   );
-  await warnStranded(kanban, at, { ...deps, now: 61000 });
+  await healStranded(kanban, at, { ...d, now: 61000 });
   assert.equal(seen.length, 3);
 });

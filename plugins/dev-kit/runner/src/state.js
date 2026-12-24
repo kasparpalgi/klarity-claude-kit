@@ -207,6 +207,9 @@ export function setBoarded(repos) {
 
 export const snapshot = () => read();
 
+/** Was `key` already sent with `once`? */
+export const noted = (key) => (read().noted ?? []).includes(key);
+
 /** True the first time ever for `key`: a phone note sent once, across restarts (#40). */
 export function once(key) {
   const s = read();

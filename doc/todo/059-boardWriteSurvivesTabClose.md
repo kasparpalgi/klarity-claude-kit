@@ -31,3 +31,5 @@ Follow-up of #58. The original request:
 
 - [ ] A card moved to the agent list gets its `-TODO.md` even when the tab closes right after the move.
 - [ ] A move still writes one file and one comment.
+
+_GitHub issue #59 — end the commit subject with `(#59)`._

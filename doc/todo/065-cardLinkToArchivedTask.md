@@ -27,3 +27,5 @@ the file gone and writes a fresh one with the card's text and comments.
 
 - [ ] The link on a card whose `-DONE.md` was archived opens the file in `archive/`
 - [ ] A card with an archived file, moved back to the agent list, still gets a `-TODO.md` directly in the task folder
+
+_GitHub issue #65 — end the commit subject with `(#65)`._

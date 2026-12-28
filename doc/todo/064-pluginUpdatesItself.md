@@ -26,3 +26,5 @@ A failed update is a log line, never a stopped queue.
 - [ ] After a plugin version bump on `main`, each runner's next session runs the new skill
 - [ ] A failed update is logged and the queue goes on
 - [ ] `npm run check` prints the installed and the current plugin version
+
+_GitHub issue #64 — end the commit subject with `(#64)`._

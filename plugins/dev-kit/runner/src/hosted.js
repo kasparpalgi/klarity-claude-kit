@@ -16,6 +16,7 @@
 
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { archived } from "./archive.js";
 import { gitea, tokenFor } from "./gitea.js";
 import { syncComments } from "./hostedComments.js";
 import { commitPush, dropDeleted, unqueue } from "./hostedFiles.js";
@@ -100,8 +101,9 @@ export async function syncHosted(kanban, { repoName, repoPath, dir }) {
   const issueApi = (path, opts) => gitea(repoName, path, opts);
   const host = `https://${repoName.split("/")[0].toLowerCase()}/`;
   const ours = (card) => card.github_url?.toLowerCase().startsWith(host);
+  const full = join(repoPath, dir);
   const names = () =>
-    existsSync(join(repoPath, dir)) ? readdirSync(join(repoPath, dir)) : [];
+    existsSync(full) ? [...readdirSync(full), ...archived(full)] : [];
   for (const card of board.cards) {
     let issue = card.github_issue_number;
     if (!issue && token && card.list_id !== last)

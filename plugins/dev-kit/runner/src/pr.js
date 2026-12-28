@@ -21,6 +21,7 @@ import {
 } from "./giteaPr.js";
 import { autoFinish, git } from "./repo.js";
 import { stemOf } from "./queue.js";
+import { withArchive } from "./archive.js";
 
 const run = promisify(execFile);
 const gh = async (args) =>
@@ -292,7 +293,7 @@ export async function sweepPrs({
   const out = [];
   for (const pr of open) {
     if (!/^(todo|claude)\//.test(pr.headRefName)) continue;
-    const names = readdirSync(full);
+    const names = withArchive(full);
     let file = null;
     if (pr.isDraft) {
       const age = now - Date.parse(pr.createdAt);

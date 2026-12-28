@@ -7,11 +7,12 @@
  */
 
 import { execFile } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { isHosted } from "./gitea.js";
 import { onGitea, prFeedback, teaRepo } from "./giteaPr.js";
+import { withArchive } from "./archive.js";
 import { carried, fileTask, nextNumber } from "./pr.js";
 import { stemOf } from "./queue.js";
 
@@ -166,7 +167,7 @@ export async function sweepRework({
     const ask = asks(pr);
     if (!ask.round) continue;
     const { stems } = carried({ ...pr, files: pr.files?.nodes }, dir);
-    const names = readdirSync(full);
+    const names = withArchive(full);
     const mine = new RegExp(`-reworkPr${pr.number}-`);
     const filed = (n) =>
       mine.test(n) &&

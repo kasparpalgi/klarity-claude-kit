@@ -88,6 +88,7 @@ import {
 import { catchUp, landWorktree } from "./land.js";
 import { runnerTrees, sweepWorktrees } from "./sweep.js";
 import { fileFollowUps } from "./followup.js";
+import { archiveOld } from "./archive.js";
 import { onboard } from "./onboard.js";
 import { isHosted } from "./gitea.js";
 import { syncHosted } from "./hosted.js";
@@ -278,6 +279,12 @@ async function reconcile(repoName, repoPath, dir) {
         since,
       }).catch((err) => [`follow-ups: ${err.message}`])),
     );
+  // After the cards: a finished file must still be in the folder to close its card.
+  lines.push(
+    ...(await archiveOld(repoPath, dir).catch((err) => [
+      `archive: ${err.message}`,
+    ])),
+  );
   for (const line of lines) log(`  ${repoName} ↺ ${line}`);
 }
 

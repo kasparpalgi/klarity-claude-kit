@@ -377,6 +377,17 @@ _A queued card starts at once_), for each configured repo:
 7. Land what the session committed on the base branch, remove the worktree,
    fast-forward the clone, and close the card.
 
+### Old tasks move to the archive
+
+The task folder keeps its newest finished tasks (#63). When a new commit brings it to 26
+`-DONE.md` files, `src/archive.js` moves the ones that finished first to
+`<task dir>/archive/`, so 20 are left, and pushes that as one commit. At 25 or fewer
+nothing happens. Newest means finished last, by git, not the highest number.
+
+A `-TODO`, a draft and a `-BLOCKED` never move and do not count: they are open work. The
+runner still reads the archive where it asks whether a task was already done (a PR's
+review, a rework round, a Gitea card). Each machine moves its own `NNN-slug.log` along.
+
 ### Every task in its own worktree
 
 No agent ever runs in the clone (#91). A dirty tree, a branch switch or a rebase left
@@ -992,6 +1003,7 @@ bootstrap`, so after changing it run `bootout` + `bootstrap`; a systemd runner r
 | `src/trust.js`        | pre-answer Claude's folder-trust dialog in `~/.claude.json`                                                   |
 | `src/hosted.js`       | a Gitea board: its issues and task files, written by the runner because the Kanban cannot reach the host      |
 | `src/followup.js`     | new follow-up file → GitHub issue → Backlog card, file renamed to the issue number                            |
+| `src/archive.js`      | more than 25 finished task files → the oldest to `archive/`, 20 stay                                          |
 | `src/screenshots.js`  | a UI task's screenshots → attachments on its card                                                             |
 | `src/claim.js`        | claim an Auto (unaddressed) task on its Kanban card before running it                                         |
 | `src/handover.js`     | at the usage wall, this machine's waiting tasks back to Auto for a free runner                                |

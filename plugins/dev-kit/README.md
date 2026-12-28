@@ -38,6 +38,15 @@ under `> Run with:` (the card's *Plan first* box writes it) makes the first run 
 `## Plan` and end `-BLOCKED`. Comment on the card and move it back to approve; the second
 run builds the plan, with your comments in `## Card comments`.
 
+A `> Sessions: multi` or `> Sessions: possibly multi` line (the card's *Agent Sessions* dropdown)
+marks a task bigger than one session: `/todo` ships a first part, files Backlog follow-ups and
+ends Results with **Next**, what to run next. It budgets 200k tokens of context a session and
+starts nothing new past 250k. No per-length figures exist for Opus 5.6 yet (December 2026); the
+numbers come from its predecessors. [Opus 5](https://www.boolean.ai/blog/context-rot-quantified)
+passed 50% of coding tasks with an empty context and 40% with 250k tokens of related context.
+[Opus 5.5](https://www.dashecorp.com/codi-e/context-rot-opus-5-5/) scored 90.6% on multi-hop
+reasoning up to 128k tokens and 66.8% from 256k to 1M.
+
 ## MCP servers
 
 `.mcp.json` ships the hosted [Exa](https://exa.ai) MCP (`web_search_exa`, `web_fetch_exa`)

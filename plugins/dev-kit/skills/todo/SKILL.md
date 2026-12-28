@@ -47,6 +47,24 @@ approve the plan before any code exists:
   Build that plan; `## Card comments` at the bottom holds their review, and where it
   disagrees with the plan, the comments win. Then carry on from step 2 as usual.
 
+**`> Sessions:`** among the header lines is how big the person thinks the task is. No line
+means one session. With `> Plan first` too, `## Plan` says which part each session builds.
+
+- **`multi`** → it is bigger than one session: do not try to finish it. Build the first part
+  that works, verifies and ships by itself, as much as fits the budget below, and write the
+  rest as follow-up files (step 2).
+- **`possibly multi`** → you decide, after reading the code and before writing any: finish it
+  whole if it fits the budget, else treat it as `multi`. Results says which, and why.
+
+**The budget** is context, because answers get worse long before the window is full. Plan the
+session for 200k tokens (20% of a 1M window) and start no new part past 250k (25%); on a
+200k-token model, 80k and 100k. Nothing tells you your usage, so measure it before each part:
+
+```bash
+grep -ho '"input_tokens":[0-9]*,"cache_creation_input_tokens":[0-9]*,"cache_read_input_tokens":[0-9]*' \
+  ~/.claude/projects/*/"$CLAUDE_CODE_SESSION_ID".jsonl | tail -1 | awk -F'[:,]' '{print $2+$4+$6}'
+```
+
 ## 2. Classify
 
 | The file is…                                        | Do this                                                                                                                                                                                                                 |
@@ -69,7 +87,8 @@ Every task file you create starts with a frontmatter line naming the model and e
 `> Run with: Opus 5 / high` — hard architecture; `Sonnet 5 / medium` — normal features;
 `Haiku 4.5 / low` — mechanical edits. The version is honoured exactly, so `Sonnet 4.6`
 runs Sonnet 4.6; effort is any of low, medium, high, xhigh, max. Size each file to one
-session. A follow-up carries the original request but **no `_From Kanban card …_` line** —
+session, and make it stand alone, since the next session starts empty: what is already built
+(files, commit), what is left, the decisions made. A follow-up carries the original request but **no `_From Kanban card …_` line** —
 it gets its own fresh Backlog card, so copying the parent's card id would misfile it.
 
 ## 3. Build
@@ -111,7 +130,12 @@ Append to the task file:
 `- [x]` with its evidence (test name, command output, screenshot path), or left `- [ ]`
 with why not
 **Deviations** — changes from the plan, or "None"
+**Next** — only if you wrote follow-ups: their file names in the order to run them, the first
+one marked "run this next", and what each needs before it can start
 ```
+
+Results is posted on the card, so **Next** is how the person learns which Backlog card to move
+to the agent list. Repeat it in your final message.
 
 Leave the criteria list at the top as written; the ticked copy lives in Results. A file
 with no `## Acceptance criteria` (older tasks, cards) skips that line.

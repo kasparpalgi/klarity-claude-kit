@@ -95,6 +95,17 @@ test("an old machine line goes when the card is on Auto, and comments come along
   assert.match(text, /## Card comments\n\nStill broken\.\n$/);
 });
 
+test("the card's size replaces the draft's, and one session drops it", () => {
+  const body = BODY.replace("karel\n", "karel\n> Sessions: multi\n");
+  const text = queuedText(DRAFT, card({ body }));
+  assert.match(
+    text,
+    /^> Run with: .*\n> Machine: karel\n> Sessions: multi\n\n# Own undo\n/,
+  );
+  assert.equal(queuedText(text, card({ body })), text);
+  assert.doesNotMatch(queuedText(text, card()), /^> Sessions:/m);
+});
+
 test("a card edited since its draft goes with the card's text", () => {
   assert.equal(queuedText(DRAFT, card({ text: "Something new" })), BODY);
 });

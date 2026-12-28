@@ -13,7 +13,7 @@ import { commitPush } from "./hostedFiles.js";
 import { cardIdOf, runnerApi } from "./kanban.js";
 import { git } from "./repo.js";
 
-const HEAD = /^(?:> (?:Run with|Machine|Plan first).*\n)*\n*/;
+const HEAD = /^(?:> (?:Run with|Machine|Sessions|Plan first).*\n)*\n*/;
 const COMMENTS = /\n+## Card comments\n[\s\S]*$/;
 
 /**
@@ -28,6 +28,7 @@ export function queuedText(draft, card) {
   const head = [
     line(card.body, runWith) ?? line(draft, runWith),
     line(card.body, /^> Machine:.*$/m),
+    line(card.body, /^> Sessions:.*$/m),
     line(card.body, /^> Plan first$/m),
   ];
   const parts = [

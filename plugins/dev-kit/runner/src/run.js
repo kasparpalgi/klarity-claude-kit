@@ -94,6 +94,7 @@ import { isHosted } from "./gitea.js";
 import { syncHosted } from "./hosted.js";
 import { offboard } from "./offboard.js";
 import { selfUpdate } from "./selfUpdate.js";
+import { pluginLine, updatePlugin } from "./pluginUpdate.js";
 import { syncSecrets } from "./secrets.js";
 import { reportPeers } from "./peers.js";
 import { trustProject } from "./trust.js";
@@ -1290,9 +1291,15 @@ async function updateSelf() {
     log("self-update skipped:", err.message);
     return null;
   });
-  if (!moved) return;
-  log(`${moved} — restarting on it`);
-  process.exit(0);
+  if (moved) {
+    log(`${moved} — restarting on it`);
+    process.exit(0);
+  }
+  // The skills the next session runs; a failure costs a log line, never the queue (#64).
+  await updatePlugin().then(
+    (line) => line && log(line),
+    (err) => log("plugin update failed:", err.message),
+  );
 }
 
 /** One ping per tick for repo flips: a shared cause (fetch down) blocks every repo at once. */
@@ -1345,6 +1352,7 @@ async function check() {
   if (cfg.cloud) log("cloud: sends `> Machine: cloud` tasks to cloud sessions");
   log(roomLine(await headroom(), stamp));
   log(loginLine(await readLogin(), stamp));
+  log(await pluginLine());
   const isMine = machineFilter(cfg);
   const cooldown = state.cooldownUntil();
   if (cooldown)

@@ -462,6 +462,13 @@ looking healthy, running last week's files, and a reboot does not help because i
 restarts the same stale checkout. A dirty tree is left alone: that is someone working
 in the repo, not a stale box.
 
+**The installed plugin follows.** `/todo` runs from the installed `dev-kit`, not from this
+checkout, so on the same clock the runner compares its user-level version with
+`plugin.json` here and, when that is newer, runs `claude plugin marketplace update klarity`
+and `claude plugin update dev-kit@klarity --scope user`. The next session runs the new
+skills. A failure is a `plugin update failed: …` log line, tried again ten minutes later; the
+queue goes on. `npm run check` prints both versions (#64).
+
 ## Where the logs are
 
 | Log                                      | What is in it                                                                         |
@@ -924,11 +931,11 @@ server's 055 (#28). Check that machine's log (`journalctl --user -u kanban-runne
 
 ## CLI flags
 
-| Flag            | Effect                                                                                                                                                                                                                                  |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--check`       | Connected boards and any not yet onboarded, then per repo: path, current branch, task folder, dirty paths, open runner worktrees, blocked reason, pending tasks with attempt counts — plus whether the herdr server is up. Runs nothing |
-| `--once`        | Run a single tick and exit. For tests and manual pokes                                                                                                                                                                                  |
-| `--interactive` | Legacy tmux mode: drop `--dangerously-skip-permissions`; inherit stdin                                                                                                                                                                  |
+| Flag            | Effect                                                                                                                                                                                                                                                                               |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--check`       | Connected boards and any not yet onboarded, then per repo: path, current branch, task folder, dirty paths, open runner worktrees, blocked reason, pending tasks with attempt counts — plus whether the herdr server is up and the installed and current plugin version. Runs nothing |
+| `--once`        | Run a single tick and exit. For tests and manual pokes                                                                                                                                                                                                                               |
+| `--interactive` | Legacy tmux mode: drop `--dangerously-skip-permissions`; inherit stdin                                                                                                                                                                                                               |
 
 `npm run onboard` (`src/onboard.js`) takes its own:
 
@@ -992,6 +999,7 @@ bootstrap`, so after changing it run `bootout` + `bootstrap`; a systemd runner r
 | `src/sessionLink.js`  | the run's claude.ai/code link, read from its transcript → the status line                                     |
 | `src/status.js`       | the run's one live status comment on its card, edited as it goes                                              |
 | `src/selfUpdate.js`   | fast-forward the runner's own checkout so both machines run the same code                                     |
+| `src/pluginUpdate.js` | update the installed dev-kit plugin when the checkout has a newer one                                         |
 | `src/secrets.js`      | gitignored secrets → the peers, on the sweep's clock; `npm run sync-secrets` by hand                          |
 | `src/secretKeys.js`   | `.env*` key names (never values), so the sync holds back a file that would lose a peer's key                  |
 | `src/savedSecrets.js` | an offboarded clone's secrets, kept until its board is restored                                               |

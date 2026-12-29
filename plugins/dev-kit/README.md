@@ -85,10 +85,10 @@ loaded by Claude Code, you start it yourself.
 There is already only one. Neither Puppeteer nor Playwright downloads a browser into
 `node_modules` — each keeps a single machine-wide cache that every project shares:
 
-| Tool                                     | Cache                            |
-| ---------------------------------------- | -------------------------------- |
-| Puppeteer (chrome-devtools-mcp, Repomix) | `~/.cache/puppeteer`             |
-| Playwright (`npm run test:e2e`)          | `~/Library/Caches/ms-playwright` |
+| Tool                                     | Cache                                                                      |
+| ---------------------------------------- | -------------------------------------------------------------------------- |
+| Puppeteer (chrome-devtools-mcp, Repomix) | `~/.cache/puppeteer`                                                       |
+| Playwright (`npm run test:e2e`)          | macOS `~/Library/Caches/ms-playwright`, Linux `~/.cache/ms-playwright`     |
 
 What actually eats the disk is **revisions, not repos**: every tool upgrade pins a new
 browser build and never deletes the one before it, so the cache grows ~400 MB a bump.
@@ -99,12 +99,19 @@ bin/prune-browsers.sh          # what would go
 bin/prune-browsers.sh --yes    # keep only the newest revision of each
 ```
 
-Cheaper still — don't download at all. Playwright drives the Google Chrome already in
-`/Applications` when the config says so, and then `npx playwright install` is unnecessary:
+Cheaper still — don't download at all. Playwright drives the Google Chrome already
+installed when the config says so, and then `npx playwright install` is unnecessary:
 
 ```ts
 // playwright.config.ts
 use: { channel: 'chrome' }
+
+// vite.config.ts, component tests — Vitest 4
+provider: playwright({ launchOptions: { channel: 'chrome' } })
+
+// vite.config.ts, component tests — Vitest 3 (first line of the file:
+// /// <reference types="@vitest/browser/providers/playwright" />)
+instances: [{ browser: 'chromium', launch: { channel: 'chrome' } }]
 ```
 
 ## Hooks

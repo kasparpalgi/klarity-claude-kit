@@ -11,6 +11,9 @@
 #
 # Cheaper still: don't download at all. Playwright can drive the Google Chrome you
 # already have with `use: { channel: 'chrome' }` in playwright.config.ts.
+#
+# A repo without that setting needs the exact revision its Playwright version pins, so
+# after --yes it may have to run `npx playwright install` again.
 set -u
 
 DRY=1
@@ -18,9 +21,11 @@ DRY=1
 
 # One directory per revision, named so a version sort orders them:
 # ~/.cache/puppeteer/chrome/mac_arm-142.0.7444.61, ms-playwright/chromium-1217.
+# Playwright's cache is in ~/Library/Caches on macOS and in ~/.cache on Linux.
 CACHES="$HOME/.cache/puppeteer/chrome
 $HOME/.cache/puppeteer/chrome-headless-shell
-$HOME/Library/Caches/ms-playwright"
+$HOME/Library/Caches/ms-playwright
+$HOME/.cache/ms-playwright"
 
 echo "$CACHES" | while read -r cache; do
   [ -d "$cache" ] || continue

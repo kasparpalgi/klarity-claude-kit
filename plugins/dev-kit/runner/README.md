@@ -501,7 +501,6 @@ The daemon log is stdout/stderr from launchd, so its path is whatever
 | `machine`           | this computer's id — a string or a list of spellings it answers to. Unset means it is the only runner and takes every task                                                                                                               |
 | `codeRoot`          | where onboarding looks for clones and puts new ones (default `~/Documents/GitHub`)                                                                                                                                                       |
 | `onboardMinutes`    | how often the daemon adopts newly connected boards (default 5; `0` turns it off)                                                                                                                                                         |
-| `strandedMinutes`   | how often each repo asks the board for a card in the agent list whose `-TODO` file never reached the repo (default 15). One it finds is looked at again two minutes later and then queued                                                |
 | `codegraphMinFiles` | tracked source files from which a task's worktree gets the CodeGraph index and MCP (default 200; `0` turns it off). See _Every task in its own worktree_                                                                                 |
 | `seo`               | repos (`"owner/repo"`) that also get the claude-seo plugin — landing / marketing sites only. A board gets it too with `"seo": true` in its `github` JSON. For an already-onboarded repo, add it here and run `npm run onboard -- --all`  |
 | `auto`              | `false`: claim no Auto (unaddressed) task, run only the ones that name this machine (default true). For a runner on someone else's Claude account, such as tservo                                                                        |
@@ -1023,8 +1022,6 @@ bootstrap`, so after changing it run `bootout` + `bootstrap`; a systemd runner r
 | `src/sweep.js`        | worktrees and branches a run left behind, put away once their task is over                                    |
 | `src/pr.js`           | pull-request repos: what is in flight, finishing merged tasks, the review / stuck-merge sweep, `> After:`     |
 | `src/rework.js`       | pull-request repos: a person's review comes back as a `reworkPr<N>` task                                      |
-| `src/stranded.js`     | cards in the agent list whose `-TODO` file never reached the repo → queued by `requeue.js`, or one phone note |
-| `src/requeue.js`      | writes the `-TODO` file the Kanban failed to write, from the card and its draft                               |
 | `src/notify.js`       | ntfy.sh                                                                                                       |
 
 ## Notes

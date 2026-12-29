@@ -66,7 +66,6 @@ import {
   readLogin,
 } from "./login.js";
 import { cardIdOf, closeLoop, reconcileCards, titleOf } from "./kanban.js";
-import { healStranded } from "./stranded.js";
 import { sayNoneFree } from "./noneFree.js";
 import { carryScreenshots } from "./screenshots.js";
 import {
@@ -442,17 +441,6 @@ async function runRepo(repoName, repoPath) {
       dir,
     }).catch((err) => [`hosted board: ${err.message}`]))
       log(`  ${repoName} ＋ ${line}`);
-  const stranded = await healStranded(
-    cfg.kanban,
-    { repoName, repoPath, dir },
-    {
-      notify,
-      once: state.once,
-      noted: state.noted,
-      everyMs: cfg.strandedMinutes * 60000,
-    },
-  ).catch((err) => [`stranded cards: ${err.message}`]);
-  for (const line of stranded) log(`  ${repoName} ⚠ ${line}`);
   const all = listPending(repoPath, dir);
   let open = [];
   if (viaPr) {

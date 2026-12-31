@@ -1,5 +1,4 @@
 > Run with: Opus 5.6 / medium
-> Machine: dell
 
 # Why dell servo doesn't pick
 

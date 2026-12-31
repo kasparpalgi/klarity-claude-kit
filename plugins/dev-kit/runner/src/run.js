@@ -17,7 +17,7 @@ import {
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { classify, explicitTier } from "./classify.js";
-import { lastApiError, loginLost, usageLimitHit } from "./usage.js";
+import { lastApiError, limitHit } from "./usage.js";
 import { aiderArgs, aiderFailed, excludeAiderFiles } from "./aider.js";
 import { closePane, herdrUp, paneLive, runInHerdr } from "./herdr.js";
 import { onList, unpush, watchCard } from "./leave.js";
@@ -776,11 +776,13 @@ async function runRepo(repoName, repoPath) {
   // Gemini via aider is not on the Claude budget; its output is not the CLI's.
   // The transcript too: the pane can miss the wall that ended the session (#19).
   const apiError = lastApiError(findSessionFile(projectDir(cwd), runStartMs));
-  const ending = `${output}\n${apiError}`;
+  // The pane shows the task text as well, so its words need a fresh /usage to agree (#67).
   const limit =
     tier.engine || stopped
       ? null
-      : (usageLimitHit(ending) ?? loginLost(ending));
+      : await limitHit(output, apiError, () =>
+          headroom(Date.now(), undefined, 0),
+        );
   if (limit) {
     const login = limit.scope === "login";
     const what = login ? lostWhy(myName(cfg)) : "usage limit";

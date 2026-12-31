@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loginLost, usageLimitHit } from "../src/usage.js";
+import { limitHit, loginLost, usageLimitHit } from "../src/usage.js";
 
 test("no limit message returns null", () => {
   assert.equal(usageLimitHit("all good, task done"), null);
@@ -116,4 +116,26 @@ test("an expired login is the machine's state, rechecked in 30 min (#27)", () =>
     scope: "login",
   });
   assert.equal(loginLost("all done, renamed -DONE", now), null);
+});
+
+// supilinn-race 001: the task text said this, the run was done, the plan at 7%.
+const QUOTED = "lot done and uncommitted when usage limit reached. Or shall I";
+const room = (used) => async () => (used === null ? null : { used });
+
+test("limit words in the pane need /usage to agree (#67)", async () => {
+  assert.equal(await limitHit(QUOTED, "", room(0.07)), null);
+  assert.equal((await limitHit(QUOTED, "", room(1))).scope, "session");
+  assert.equal((await limitHit(QUOTED, "", room(null))).scope, "session");
+  assert.equal(await limitHit("Not logged in", "", room(1)), null);
+  assert.equal(
+    (await limitHit("Not logged in", "", room(null))).scope,
+    "login",
+  );
+});
+
+test("the transcript's API error is believed without asking /usage (#67)", async () => {
+  const never = () => assert.fail("asked /usage");
+  assert.equal((await limitHit("", WALL_026, never)).scope, "session");
+  assert.equal((await limitHit("", "Please run /login", never)).scope, "login");
+  assert.equal(await limitHit("all done", "", never), null);
 });

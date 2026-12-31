@@ -143,3 +143,22 @@ export const loginLost = (output, now = Date.now()) =>
   LOGGED_OUT.test(output)
     ? { untilMs: now + LOGIN_RECHECK_MS, scope: "login" }
     : null;
+
+// `/usage` may trail the wall by a little; below this the plan is clearly not spent.
+const NEARLY_SPENT = 0.9;
+
+/**
+ * The limit or lost login that ended a run, else null. The transcript's API error is the
+ * CLI's own word. The pane also shows the task text, and supilinn-race 001 quoted "usage
+ * limit reached": a finished run at 7% of its plan stopped dell for five hours (#67). So
+ * a match there needs `room`, a fresh `/usage` reading, to agree. No reading, no veto.
+ */
+export async function limitHit(output, apiError, room, now = Date.now()) {
+  const said = usageLimitHit(apiError, now) ?? loginLost(apiError, now);
+  if (said) return said;
+  const seen = usageLimitHit(output, now) ?? loginLost(output, now);
+  const plan = seen && (await room());
+  if (!plan) return seen;
+  // `/usage` answers only a working login, so any reading refutes a lost one.
+  return seen.scope !== "login" && plan.used >= NEARLY_SPENT ? seen : null;
+}

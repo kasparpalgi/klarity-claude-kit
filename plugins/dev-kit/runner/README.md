@@ -885,6 +885,12 @@ runner reads it there too. The Mac's two runs of 018 ended on an API error after
 each. No limit was read off the pane, so both counted as failures and the task was parked as stuck
 (#19). Any other API error a run ends on goes onto the card's `✘` line.
 
+**The pane's words alone are not believed** (#67). The pane also shows the task text, and
+supilinn-race 001 quoted "usage limit reached": the finished run, at 7% of its plan, stopped dell
+for five hours. So a limit or lost login read only off the pane needs a fresh `/usage` to agree
+(`src/usage.js` `limitHit`): the plan at least 90% used, or for a lost login no report at all. With
+no report the words count as before. The transcript's API error is the CLI's own and needs no check.
+
 **A walled session is ended, not left waiting** (#25). Claude Code resumes a session that hit
 the wall by itself at the reset ("continuing automatically at 6:40pm"), and its pane reads idle
 until then, so neither the re-claim guard nor the hand-over saw it as running: servo handed

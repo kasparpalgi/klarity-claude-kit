@@ -55,9 +55,13 @@ export function readRoom(out, now = Date.now()) {
 
 let last = { at: -Infinity, room: null };
 
-/** This machine's plan, asked at most once a minute. */
-export async function headroom(now = Date.now(), exec = run) {
-  if (now - last.at < FRESH_MS) return last.room;
+/** This machine's plan, asked at most once a minute unless `maxAge` says otherwise. */
+export async function headroom(
+  now = Date.now(),
+  exec = run,
+  maxAge = FRESH_MS,
+) {
+  if (now - last.at < maxAge) return last.room;
   let out = "";
   try {
     const opts = { cwd: tmpdir(), timeout: 30_000, maxBuffer: 8 << 20 };

@@ -16,6 +16,13 @@ export const notifyLine = TOPIC
   ? `notify: ntfy → ${SERVER}`
   : "notify: OFF — NTFY_TOPIC unset, no phone pings (⏸ needs you included)";
 
+/** ntfy refuses a long message (413), and then the phone hears nothing at all. */
+const MAX_BYTES = 3800;
+const fit = (text) => {
+  const b = Buffer.from(text);
+  return b.length > MAX_BYTES ? `${b.subarray(0, MAX_BYTES)}…` : text;
+};
+
 /** HTTP headers are Latin-1; the JSON publish API takes the title as-is. */
 export async function notify(title, body) {
   if (!TOPIC) return;
@@ -26,7 +33,7 @@ export async function notify(title, body) {
         "Content-Type": "application/json",
         ...(TOKEN && { Authorization: `Bearer ${TOKEN}` }),
       },
-      body: JSON.stringify({ topic: TOPIC, title, message: body }),
+      body: JSON.stringify({ topic: TOPIC, title, message: fit(body) }),
       signal: AbortSignal.timeout(10000),
     });
     // Callers await this, so a failed push must show in the runner log.

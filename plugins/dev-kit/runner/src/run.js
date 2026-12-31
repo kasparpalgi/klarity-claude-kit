@@ -56,6 +56,7 @@ import { waitingOnOrigin } from "./waiting.js";
 import { feedback, sweepRework } from "./rework.js";
 import { claim, claimsAuto, unclaim } from "./claim.js";
 import { handOver } from "./handover.js";
+import { noRoom } from "./disk.js";
 import { headroom, leaveAuto, roomLine } from "./headroom.js";
 import { issueOf } from "./issue.js";
 import {
@@ -640,6 +641,8 @@ async function runRepo(repoName, repoPath) {
     log(`skip ${repoName} — ${task.name} is still running in its pane`);
     return false;
   }
+  // A full disk is the machine's problem: no attempt spent, no card claimed.
+  if (await diskFull(repoName, repoPath, task.name)) return false;
   if (!task.machine && me) {
     const won = await claim(cfg.kanban, {
       repoPath,
@@ -702,8 +705,11 @@ async function runRepo(repoName, repoPath) {
   try {
     cwd = await openWorktree(repoPath, taskStem, base, log, { direct: !viaPr });
   } catch (err) {
-    const why = err.stderr?.trim() || err.message;
+    const why = tail(err.stderr?.trim() || err.message, 5);
     log(`✘ ${filename} — no worktree: ${why}`);
+    // It filled up while the worktree was made: the attempt is given back.
+    if (await diskFull(repoName, repoPath, filename))
+      state.addTry(repoName, taskStem, mtime, -1);
     await say("failed", { note: "no worktree" });
     await notify("Runner ✘ no worktree", `${repoName} ${filename}\n\n${why}`);
     return true;
@@ -1299,6 +1305,23 @@ async function tick() {
   } finally {
     await flush();
   }
+}
+
+let fullSaid = false;
+
+/** True when the disk has no room for this task; the phone hears it once per filling. */
+async function diskFull(repoName, repoPath, name) {
+  const why = await noRoom(repoPath, log).catch((err) => {
+    log(`disk not checked: ${err.message}`);
+    return null;
+  });
+  if (why) {
+    log(`skip ${repoName} — ${name} not started, ${why}`);
+    if (!fullSaid)
+      await notify("Runner ⛔ disk full", `${repoName} ${name}\n\n${why}`);
+  }
+  fullSaid = Boolean(why);
+  return fullSaid;
 }
 
 let live = null; // the daemon's only: `--once` and `--check` open no socket
